@@ -34,7 +34,7 @@
 //!   EADDRINUSE` test that follows it is unreachable (B5) and is not
 //!   ported, but the call itself is *not* observationally inert: while the
 //!   descriptor listens it appears as `st=0A` in `/proc/net/tcp`
-//!   (Appendix C.3), a transient side effect preserved for fidelity. Its
+//!   (verified experimentally), a transient side effect preserved for fidelity. Its
 //!   return value is ignored, as in the reference; the descriptor closes on
 //!   drop (D2). Detection results and stdout are unchanged.
 
@@ -86,7 +86,7 @@ fn probe_tcp_port(
             // Port free. The reference calls `listen(socket_desc, 1)` here
             // (`detectsocket.c:241` v4, `:292` v6) before its unreachable
             // `errno == EADDRINUSE` test (B5, not ported). The call is not
-            // inert (R13 / Appendix C.3): it transiently puts the socket in
+            // inert (R13, verified experimentally): it transiently puts the socket in
             // LISTEN state (`st=0A` in /proc/net/tcp) until the descriptor
             // closes on drop. The result is ignored, as in the reference.
             let _ = socket::listen(&fd, 1);

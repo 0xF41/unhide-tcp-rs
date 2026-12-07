@@ -68,7 +68,7 @@ status of this reimplementation.
 
 Byte-compares the Rust binary's stdout against the C reference built from
 an externally supplied source checkout (`UNHIDE_TCP_REF_SRC`; the reference
-is never bundled — upstream is unlicensed, risk R1). Method:
+is never bundled — upstream carries no licence). Method:
 
 - Fixture servers (`scripts/regression-fixtures.py`) hold controlled sockets
   on fixed high ports (20001–20041, outside the ephemeral range): TCP/UDP
@@ -94,7 +94,7 @@ is never bundled — upstream is unlicensed, risk R1). Method:
   removal — still fails the diff.
 - The release binary is resolved via `CARGO_TARGET_DIR` when set (the
   validation image sets it), else the in-repo `target/`.
-- Up to 3 attempts (snapshot-race tolerance, analysis R6); failure artifacts
+- Up to 3 attempts (snapshot-race tolerance); failure artifacts
   are copied to `regression-failures/`. Setting `REGRESSION_EVIDENCE_DIR`
   additionally preserves, per attempt, the raw stdout/stderr, the
   normalized copies, the diff, and both exit codes.
@@ -114,7 +114,7 @@ On any Linux system with `net-tools`, `iproute2`, `awk`, `python3`, a C
 compiler and a Rust toolchain:
 
 ```sh
-git clone [redacted-private-reference-url] /tmp/unhide-tcp-ref
+git clone <private-reference-repo-url> /tmp/unhide-tcp-ref  # the C reference is a private repository
 UNHIDE_TCP_REF_SRC=/tmp/unhide-tcp-ref scripts/regression-test.sh          # non-root
 sudo env UNHIDE_TCP_REF_SRC=/tmp/unhide-tcp-ref PATH="$PATH" scripts/regression-test.sh  # strict
 # optional: preserve raw artifacts + exit codes per attempt
@@ -131,11 +131,11 @@ language: *the M2 implementation requirements are satisfied under the tested
 conditions below; C-reference behavioural parity and the native Linux /
 cross-distribution matrix remain pending (M4/M5).*
 
-**M3 status: CLOSED** (2026-12-07). M3 = AGENTS.md Phase 6 (output and
+**M3 status: CLOSED** (2026-12-07). M3 = the project brief's Phase 6 (output and
 usability), formally adopted as a verification-focused milestone by user
 decision (the original M3 spec was unrecoverable; this is a new scope
 decision, not a reconstruction). All acceptance criteria verified against
-the M2-CLOSED baseline (git `0f100b1`): reference output contract,
+the M2-CLOSED baseline: reference output contract,
 message-class test coverage, error reporting + D4 stderr, CLI compatibility
 (D5/B4), and all gates green — with **zero code changes** (the M3-close
 commit is documentation-only). No verbosity, structured output, packaging,
@@ -148,12 +148,12 @@ or new CLI options were added. Behavioural parity remains **not claimed**
 | Linux-only tests (`dual_stack`, `fd_cleanup`, privileged-port probe, **R13 `listen`**, call-site pin) | **Passing** in the validation container (Ubuntu 24.04, amd64 under Rosetta in an aarch64 Colima VM): **79 passed, 0 failed** = 73 asserted + 6 environment early-returns (`missing_shell` skips under user-mode emulation — exec-failure not propagated by `Command::spawn`; passes on real kernels/macOS; `fd_cleanup`×2 and `privileged_*`×3 skip as root) |
 | Non-root Linux, **standard** `ip_unprivileged_port_start=1024` | **Passing** (disposable container, uid 65534): `privileged_*`×3 and `fd_cleanup`×2 all **asserted**, with the EACCES-skip path genuinely exercised — D2 cleanup verified on the reference's leak path |
 | `c_atoi` vs host libc `atoi` | **Verified identical** on 39 edge cases incl. saturation/truncation |
-| Regression harness vs C reference | **Executed (M4, 2026-12-07)** — root strict mode and non-root mode (standard `ip_unprivileged_port_start=1024`, uid 65534), both **PARITY OK on attempt 1**: stdout byte-identical after whitelists, exit codes 0/0, findings reference=16 / rust raw=17 (the +1 is the D1 UDPv6-ss region, proven in raw artifacts). The W3-whitelisted EACCES region was verified byte-identical pre-whitelist (3,069 lines/side). Artifacts: `regression-evidence/m4-2026-12-07/` |
+| Regression harness vs C reference | **Executed (M4, 2026-12-07)** — root strict mode and non-root mode (standard `ip_unprivileged_port_start=1024`, uid 65534), both **PARITY OK on attempt 1**: stdout byte-identical after whitelists, exit codes 0/0, findings reference=16 / rust raw=17 (the +1 is the D1 UDPv6-ss region, proven in raw artifacts). The W3-whitelisted EACCES region was verified byte-identical pre-whitelist (3,069 lines/side). Artifacts: retained in a private development archive (not published) |
 | R13 scanner-level behavioural evidence | **Verified at runtime (M4):** an LD_PRELOAD listen-counter shim recorded exactly **327,675 `listen()` calls, all backlog=1, for BOTH the reference and the Rust binary** (= 5 TCP-probe passes × 65,535 free ports, quiet environment). `strace` is unusable under Rosetta (translated syscalls appear as opaque `syscall_0xNNN`; filters captured 0) — the structural source-pin test remains a code-level guard, distinct from this runtime evidence. **Clarification (post-M4 review):** the shim runs were **fixture-free** (the harness had exited and its cleanup trap killed the fixtures; the container's listener tables were confirmed empty). Reconciliation: 327,675 = 5 TCP-probe passes × 65,535 **successful binds** — exactly one `listen()` per successful bind, zero per failed bind; the exact count also proves no dead-branch double-`listen` fired. Identical counts on both sides ⇒ a stable environment across the two runs; the shim counted the main process only (popen children never call `listen()`) |
 | Behavioural parity claim | **Made within the M4+M5-verified scope:** supplementary emulated x86_64 (M4) and **native arm64** (M5: Ubuntu 24.04, Debian 13, Fedora 45 containers on an Apple-virtualization VM without syscall translation; root+non-root on Ubuntu; gawk/mawk/busybox awk), fixture-driven, documented whitelists W1–W3. Explicit platform matrix and limitations: **`docs/VALIDATION_MATRIX.md`** |
 
 **M4 status: CLOSED** (2026-12-07, approved within the documented regression
-scope; artifacts under `regression-evidence/m4-2026-12-07/`).
+scope; artifacts retained in a private development archive).
 
 **M5 (native & cross-distribution validation, 2026-12-07):** executed on
 **native arm64** (Colima `vz` VM — Apple hardware virtualization, no syscall
@@ -174,7 +174,7 @@ the matrix §3).
 
 ## 5. Known flakiness sources
 
-- The snapshot race (analysis R6): sockets opening/closing between a
+- The snapshot race: sockets opening/closing between a
   baseline snapshot and a probe, or between the two tools' runs, can cause
   transient finding differences. The harness retries up to 3 times; runs
   should be on quiet hosts.

@@ -125,7 +125,6 @@ reference has no such warning.
 
 ## Documentation
 
-- `docs/REFERENCE_ANALYSIS.md` — behavioural analysis of the C reference
 - `docs/ARCHITECTURE.md` — Rust module structure and data flow
 - `docs/DETECTION_METHODS.md` — detection algorithms + deviation log
 - `docs/TESTING.md` — testing methodology and validation status
@@ -138,5 +137,4 @@ reference has no such warning.
 
 Not yet decided. The upstream C reference carries no licence, and this
 crate is a clean-room reimplementation from behavioural analysis — decide
-the project licence before any distribution (see
-`docs/REFERENCE_ANALYSIS.md`, risk R1).
+the project licence before any distribution.

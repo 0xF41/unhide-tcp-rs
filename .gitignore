@@ -17,9 +17,12 @@
 *.key
 
 # External C reference material — must never be bundled or committed.
-# Upstream carries no licence (risk R1, docs/REFERENCE_ANALYSIS.md); the
-# regression harness takes the reference via UNHIDE_TCP_REF_SRC outside the
-# repo and compiles it into a temporary directory.
+# The upstream reference carries no licence; the regression harness takes
+# it via UNHIDE_TCP_REF_SRC outside the repo and compiles it into a
+# temporary directory.
 detectsocket.c
 detectsocket.h
-[redacted-private-reference]/
+
+# Python bytecode
+__pycache__/
+*.pyc

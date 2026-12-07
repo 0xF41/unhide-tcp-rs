@@ -3,10 +3,10 @@
 # C reference, byte for byte, in a controlled Linux environment.
 #
 # The reference source is NOT bundled with this repository (upstream carries
-# no licence — see docs/REFERENCE_ANALYSIS.md, risk R1). Point
+# no licence — tracked as an open release blocker). Point
 # UNHIDE_TCP_REF_SRC at a local checkout containing detectsocket.c:
 #
-#     UNHIDE_TCP_REF_SRC=/path/to/[redacted-private-reference] scripts/regression-test.sh
+#     UNHIDE_TCP_REF_SRC=/path/to/reference-checkout scripts/regression-test.sh
 #
 # The C source is compiled into a temporary directory and never copied into
 # the repository.
@@ -49,8 +49,8 @@
 #                   corrected by exactly the W2-removed finding count.
 #   W3 (non-root, both sides): privileged-port (<1024) bind diagnostics.
 #
-# Mismatches are retried up to 3 times (the snapshot race documented in
-# docs/REFERENCE_ANALYSIS.md R6 makes transient environment drift possible);
+# Mismatches are retried up to 3 times (the documented snapshot race makes
+# transient environment drift possible);
 # failure artifacts are copied to regression-failures/ under the repo root.
 
 set -eu
@@ -62,7 +62,7 @@ die() {
     exit 2
 }
 
-: "${UNHIDE_TCP_REF_SRC:?set UNHIDE_TCP_REF_SRC to a local checkout of [redacted-private-reference] (containing detectsocket.c); the reference is not bundled with this repository}"
+: "${UNHIDE_TCP_REF_SRC:?set UNHIDE_TCP_REF_SRC to a local checkout of the C reference (containing detectsocket.c); the reference is not bundled with this repository}"
 [ -f "$UNHIDE_TCP_REF_SRC/detectsocket.c" ] || die "detectsocket.c not found in UNHIDE_TCP_REF_SRC"
 [ -f "$UNHIDE_TCP_REF_SRC/detectsocket.h" ] || die "detectsocket.h not found in UNHIDE_TCP_REF_SRC"
 

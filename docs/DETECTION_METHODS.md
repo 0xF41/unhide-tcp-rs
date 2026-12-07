@@ -1,9 +1,10 @@
 # DETECTION_METHODS
 
 Detection algorithms of the reimplementation, and the complete log of
-deviations from the C reference `[redacted-private-reference]` (commit
-`[redacted-commit-hash]`). Line numbers refer to the reference's `detectsocket.c` at that
-commit; the behavioural analysis is `REFERENCE_ANALYSIS.md`.
+deviations from the C reference (private upstream; commit identification
+withheld). Line numbers refer to the reference's `detectsocket.c` at the
+analysed commit; the behavioural analysis is maintained in a private
+development archive (not published).
 
 ## 1. Detection principle
 
@@ -118,13 +119,13 @@ Faithfulness properties:
 ## 6. Deviation log
 
 Approved deviations (decisions D1–D5, user-approved) and reference defects
-(B1–B6, analysis §7.2). Nothing else deviates. For completeness, two further
+(B1–B6). Nothing else deviates. For completeness, two further
 recorded items are *not* approved deviations: (a) the whole-line-vs-29-
 character-`fgets` parsing-mechanics difference is disclosed in §5 and argued
 equivalent for realistic tool output under B6; (b) stdout buffering/
 interleaving under redirection (Rust line-buffered vs C stdio block-buffered;
-stdout *content* stays byte-identical) is open decision **D6** in
-`REFERENCE_ANALYSIS.md` §10 — the regression harness neutralises it by
+stdout *content* stays byte-identical) is open decision **D6** in the
+private decision log — the regression harness neutralises it by
 comparing separated stdout/stderr streams, never merged ones. Open decision
 **D7** (empty-baseline warning) is not implemented (default off for strict
 parity).
@@ -205,7 +206,7 @@ unrepresentable) and the dead `use_ss`/`use_netstat` flags. Those dead
 *branches* and flags are not ported.
 
 **The `listen()` *call* is restored, not omitted (approved decision R13).**
-It is not observationally inert: verified (Appendix C.3), a bound+LISTEN
+It is not observationally inert: verified experimentally, a bound+LISTEN
 socket appears transiently as `st=0A` in `/proc/net/tcp` while a bind-only
 socket does not. This build calls `listen(socket_desc, 1)` on the TCP
 free-port path for both families (`probe.rs` → `socket::listen`, backlog 1,
@@ -224,7 +225,7 @@ microseconds) is deferred to M4.
 
 **Reference**: fixed `int[65535]` arrays with unchecked indices. Overflow
 requires >65535 pipeline lines; if reached it is **undefined behaviour**
-(reachable in principle — Risk R12), not a clean failure. **This build**:
+(reachable in principle), not a clean failure. **This build**:
 growable `Vec`; removes the UB, with no behavioural difference for any
 realistic input.
 
@@ -238,7 +239,7 @@ These are reference behaviours, deliberately **not** fixed:
    covered by an integration test on Linux.)
 2. **awk field drift / pollution**: the `$N == ($N+0)` guard rejects
    hex-like and symbolic fragments (verified: `ffff`, `db8`, `*`, `Address`
-   are all rejected — Appendix C.2), so the earlier "arbitrary `ffff`
+   are all rejected), so the earlier "arbitrary `ffff`
    coerces via 0" claim was wrong. Two real effects remain. (a) A
    numeric-looking address fragment can still pass the guard and `atoi` it to
    a coincidental value. (b) More importantly, IPv6 rendering shifts *which*
@@ -266,7 +267,7 @@ cross-distribution matrix remain pending (M4/M5).*
 
 **M3 status: CLOSED** (2026-12-07): Phase 6 (output and usability) adopted
 as a verification-focused M3 by user decision. All acceptance criteria were
-verified against the M2-CLOSED baseline (git `0f100b1`) with **zero code
+verified against the M2-CLOSED baseline with **zero code
 changes** — output contract, message coverage, error reporting/D4, CLI
 compatibility (D5/B4) and gates; evidence in `TESTING.md` §4 and the M3
 closeout report. No detection, stdout, CLI or deviation changes.
@@ -282,8 +283,8 @@ leak check on the reference's leak path. Environment caveats:
 `missing_shell_is_a_spawn_error` skips under x86_64 Rosetta/QEMU user-mode
 emulation (passes on real kernels and macOS); `fd_cleanup` and the
 `privileged_*` tests skip as root. **M4 regression (2026-12-07):** the harness was executed against the
-pinned C reference (`[redacted-commit-hash]`, `detectsocket.c` SHA-256 `[redacted-hash]…[redacted-hash]`,
-verified in-container) in root strict mode and non-root mode (standard
+pinned C reference (private upstream; commit and source-file
+identification withheld, pin verified in-container) in root strict mode and non-root mode (standard
 `ip_unprivileged_port_start=1024`); both reached **PARITY OK on attempt 1**
 — stdout byte-identical after the documented whitelists, exit codes 0/0,
 D4 stderr discipline verified, and the W3-whitelisted EACCES diagnostic
@@ -301,8 +302,8 @@ one `listen()` per successful bind (strace unusable under Rosetta).
 therefore claimed within the M4-verified scope
 only** (single emulated environment, fixture-driven); the cross-distro /
 native-hardware matrix (M5) remains pending, and no "complete parity"
-claim is made. Full detail and artifacts: `TESTING.md` §4 and
-`regression-evidence/m4-2026-12-07/`.
+claim is made. Full detail: `TESTING.md` §4; raw artifacts are retained
+in a private development archive (not published).
 
 **M5 (2026-12-07):** validation extended to **native arm64**
 (Apple-virtualization VM, no syscall translation) — Ubuntu 24.04, Debian 13

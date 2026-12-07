@@ -18,7 +18,7 @@
 //! after a *successful* TCP bind (`detectsocket.c:241` IPv4, `:292` IPv6).
 //! The reference never checks its return value — the `errno == EADDRINUSE`
 //! test that follows it is unreachable (B5) — so callers ignore the result
-//! too. The call is *not* observationally inert (analysis R13 / Appendix C.3):
+//! too. The call is *not* observationally inert (R13, verified experimentally):
 //! between `listen()` and `close()` the socket appears as `st=0A` (LISTEN) in
 //! `/proc/net/tcp`, where a bind-only socket does not. Restoring it preserves
 //! that transient side effect; detection results and stdout are unchanged.
@@ -187,8 +187,8 @@ pub fn bind_wildcard(fd: &SocketFd, family: Family, port: u16) -> BindOutcome {
 ///
 /// The reference does not check the return value (the `errno == EADDRINUSE`
 /// test after it is unreachable, B5); callers likewise ignore the result.
-/// The observable effect is the transient LISTEN state itself (R13 /
-/// Appendix C.3): while the socket listens it shows as `st=0A` in
+/// The observable effect is the transient LISTEN state itself (R13,
+/// verified experimentally): while the socket listens it shows as `st=0A` in
 /// `/proc/net/tcp`, where a bind-only socket does not. Backlog `1` matches
 /// the reference's argument.
 pub fn listen(fd: &SocketFd, backlog: libc::c_int) -> io::Result<()> {
@@ -435,7 +435,7 @@ mod tests {
         })
     }
 
-    // R13 / Appendix C.3: `listen()` on a bound socket transitions it to
+    // R13, verified experimentally: `listen()` on a bound socket transitions it to
     // LISTEN state, observable as `st=0A` in /proc/net/tcp, where a
     // bind-only socket does not appear. The TCP probe's free-port path
     // relies on exactly this call. Uses an ephemeral port, so unlike the

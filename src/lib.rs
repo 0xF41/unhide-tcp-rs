@@ -5,9 +5,9 @@
 //! socket-hiding rootkit.
 //!
 //! This crate is a clean-room Rust reimplementation of the detection
-//! *behaviour* of the C reference `[redacted-private-reference]`; it shares no
-//! code with the reference. The full behavioural analysis lives in
-//! `docs/REFERENCE_ANALYSIS.md`; the deviation log will live in
+//! *behaviour* of the C reference (private upstream); it shares no
+//! code with the reference. The full behavioural analysis is maintained in
+//! a private development archive; the deviation log will live in
 //! `docs/DETECTION_METHODS.md`.
 //!
 //! ## Detection model (preserved from the reference)

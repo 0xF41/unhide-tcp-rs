@@ -67,7 +67,7 @@ fn is_c_space(byte: u8) -> bool {
 /// Best-effort scheduling-priority bump — the reference's race-condition
 /// mitigation, `setpriority(PRIO_PROCESS, 0, -20)` ("may fail, dont care").
 /// `PRIO_PROCESS` with `who == 0` targets the **calling process**, not its
-/// process group (verified, `REFERENCE_ANALYSIS.md` Appendix C.1). Raising
+/// process group (verified experimentally). Raising
 /// to negative nice needs `CAP_SYS_NICE`; in a default container it fails
 /// `EACCES` even for root. The failure is ignored, exactly as the reference
 /// ignores it.
@@ -142,7 +142,7 @@ mod tests {
         assert_eq!(c_atoi(b"   "), 0);
         assert_eq!(c_atoi(b"*"), 0);
         // Non-numeric input yields 0 (glibc atoi ignores errno), and 0 never
-        // matches a probed port. Real awk guards reject "ffff" (Appendix C.2),
+        // matches a probed port. Real awk guards reject "ffff" (experimentally verified),
         // so it would not reach atoi from pipeline output; the test pins
         // c_atoi's exactness for arbitrary input.
         assert_eq!(c_atoi(b"ffff"), 0);

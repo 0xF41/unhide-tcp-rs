@@ -1,5 +1,5 @@
 //! Dual-stack false-positive reproduction (documented reference behaviour,
-//! README warning + analysis §4.1): with `net.ipv6.bindv6only=0`, an IPv6
+//! README warning): with `net.ipv6.bindv6only=0`, an IPv6
 //! listener with `IPV6_V6ONLY=0` also occupies the IPv4 port space, but
 //! `netstat -tan4` does not list it — so the bind probe reports it as a
 //! hidden TCPv4 port. The reference has this false positive; the Rust port

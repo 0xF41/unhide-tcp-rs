@@ -8,9 +8,9 @@ cross-distribution validation), executed 2026-12-07.
 validation scope; see §3 for the qualified per-platform assertion coverage
 and §5 for the limitations register).
 
-Evidence: `regression-evidence/m5-2026-12-07/` (native) and
-`regression-evidence/m4-2026-12-07/` (emulated x86_64, supplementary).
-Environment identities: `ENVIRONMENT.txt` in the M5 evidence directory.
+Raw evidence (M5 native; M4 emulated x86_64, supplementary) and environment
+identities are retained in a private development archive (not published);
+this matrix records the complete tested scope.
 
 ## 1. Platform matrix
 
@@ -54,7 +54,7 @@ the approved D1 UDPv6-ss region, proven in raw artifacts); exit codes 0/0.
 | Deviation **D2** (fd-leak fix) | non-root runs: reference exercised its EACCES leak path, Rust retained zero fd growth; `fd_cleanup` asserted non-root (Ubuntu) |
 | W1 exhaustion regime | exercised on Ubuntu non-root (soft nofile 1024): reference degraded (523,259 storm lines, pipeline errors, 0 findings); Rust completed with all 17 findings, exits 0/0. Mismatch **deliberately not whitelisted** — see §4 |
 | Privileged-port EACCES path (standard sysctl 1024) | Ubuntu non-root: W3 region 3,069 diagnostics/side **byte-identical pre-whitelist**; `privileged_*`×3 asserted |
-| R13 `listen()` runtime behaviour | **native strace**: 327,675 `listen()` calls for BOTH binaries; structural pin test retained as code-level guard. Both the M5 strace runs and the M4 shim runs were **fixture-free** in a quiet container — no TCP ports in use, so all 65,535 probed ports per pass bound successfully; the exact 5 × 65,535 count is self-verifying (zero failed binds, no dead-branch double-`listen`). Reconciliation cross-reference: M4 clarification in `regression-evidence/m4-2026-12-07/MANIFEST.txt` and `TESTING.md` §4 |
+| R13 `listen()` runtime behaviour | **native strace**: 327,675 `listen()` calls for BOTH binaries; structural pin test retained as code-level guard. Both the M5 strace runs and the M4 shim runs were **fixture-free** in a quiet container — no TCP ports in use, so all 65,535 probed ports per pass bound successfully; the exact 5 × 65,535 count is self-verifying (zero failed binds, no dead-branch double-`listen`). Reconciliation cross-reference: `TESTING.md` §4 (raw manifests retained privately) |
 | awk implementations | gawk 5.2.1, gawk 5.4.1 (Fedora default), mawk 1.3.4, busybox awk 1.36.1 — **all PARITY OK** with identical finding counts |
 | D3/D4/D5, B4 | stderr-only D4 warning, ignored CLI args + exit 0 (incl. bogus-args spot check), prefix-verbatim diagnostics, exit 0 under exhaustion — verified on every run |
 | `missing_shell_is_a_spawn_error` | **asserted on native arm64** (the Rosetta skip was an emulation artifact; native kernels propagate exec failures) |
@@ -91,7 +91,7 @@ review:**
 treats the reference's own void-with-return quirk (B5, `detectsocket.c:381/383`)
 as a hard error — the pinned 2020 source does not build with default flags on
 those distros. Addressed **without modifying the reference** via the harness
-knob `UNHIDE_TCP_REF_CFLAGS=-Wno-error=return-mismatch` (commit `94de983`).
+knob `UNHIDE_TCP_REF_CFLAGS=-Wno-error=return-mismatch` (added during M5).
 
 ## 4. Scoped validation conclusion
 

@@ -3,11 +3,11 @@ name = "unhide-tcp"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Linux rootkit detector: reports TCP/UDP ports hidden from netstat/ss via bind probing (clean-room Rust reimplementation of the [redacted-private-reference] detection behaviour)"
+description = "Linux rootkit detector: reports TCP/UDP ports hidden from netstat/ss via bind probing (clean-room Rust reimplementation; shares no code with the C reference)"
 
 # No `license` field yet: the upstream C reference carries no licence and this
-# crate is a clean-room reimplementation from behavioural analysis
-# (docs/REFERENCE_ANALYSIS.md, risk R1). Decide licensing before distribution.
+# crate is a clean-room reimplementation from behavioural analysis. Decide
+# licensing before distribution.
 
 [dependencies]
 libc = "0.2"

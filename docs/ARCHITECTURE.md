@@ -1,8 +1,9 @@
 # ARCHITECTURE
 
 Rust module structure and data flow of the `unhide-tcp` reimplementation.
-The behavioural authority is the C reference analysed in
-`REFERENCE_ANALYSIS.md`; this document maps the Rust side onto it.
+The behavioural authority is the C reference implementation (its behavioural
+analysis is maintained privately, not published); this document maps the Rust
+side onto it.
 
 ## Module map
 
@@ -24,8 +25,8 @@ src/
 ```
 
 The reference is a single 467-line C file with file-scope globals; the Rust
-crate splits it by responsibility while keeping a 1:1 function mapping
-(REFERENCE_ANALYSIS.md §5). No module exists merely to match a template:
+crate splits it by responsibility while keeping a 1:1 function mapping.
+No module exists merely to match a template:
 every module owns one concern the reference separates (vocabulary, baselines,
 probing, formatting, state, syscalls).
 
@@ -75,8 +76,8 @@ errors are ignored, as the reference's `printf` ignores them.
 The reference branches on raw `errno` integers (its UDP diagnostic prints
 `errno = %d`), rebinds the same descriptor, passes protocol `0` for IPv6 TCP
 and UDP, and deliberately sets no `SO_REUSEADDR`. Thin `libc` wrappers map
-1:1 onto those semantics and expose errno integers directly; AGENTS.md
-endorses libc "when direct system calls are necessary". The unsafe surface
+1:1 onto those semantics and expose errno integers directly; the project
+brief endorses libc "when direct system calls are necessary". The unsafe surface
 is five functions in `socket.rs`, each with a safety comment.
 
 ### RAII descriptor ownership (deviation D2)
@@ -91,7 +92,7 @@ by the fix — only the degraded mode differs.
 
 After a successful TCP bind, `probe_tcp_port` calls `socket::listen(&fd, 1)`
 for both families, mirroring the reference (`detectsocket.c:241`/`:292`).
-The call is not inert (Appendix C.3): the descriptor transiently appears as
+The call is not inert (verified experimentally): the descriptor transiently appears as
 `st=0A` (LISTEN) in `/proc/net/tcp` until it closes on drop. Detection
 results and stdout are unchanged; the result is ignored, as in the reference.
 The dead `errno == EADDRINUSE` branch after `listen()` is not ported (B5).
