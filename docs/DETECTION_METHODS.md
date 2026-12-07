@@ -281,8 +281,20 @@ additionally asserted the privileged-port EACCES paths and the `fd_cleanup`
 leak check on the reference's leak path. Environment caveats:
 `missing_shell_is_a_spawn_error` skips under x86_64 Rosetta/QEMU user-mode
 emulation (passes on real kernels and macOS); `fd_cleanup` and the
-`privileged_*` tests skip as root. **Behavioural parity with the C reference
-has not been claimed**: the regression harness (`scripts/regression-test.sh`)
-is written and syntax-checked but **not yet executed** (M4). Per AGENTS.md,
-no parity claim is made without that regression evidence. Full detail:
-`TESTING.md` §4.
+`privileged_*` tests skip as root. **M4 regression (2026-12-07):** the harness was executed against the
+pinned C reference (`[redacted-commit-hash]`, `detectsocket.c` SHA-256 `[redacted-hash]…[redacted-hash]`,
+verified in-container) in root strict mode and non-root mode (standard
+`ip_unprivileged_port_start=1024`); both reached **PARITY OK on attempt 1**
+— stdout byte-identical after the documented whitelists, exit codes 0/0,
+D4 stderr discipline verified, and the W3-whitelisted EACCES diagnostic
+region confirmed byte-identical pre-whitelist (3,069 lines per side). The
+only raw delta is the approved D1 region (rust +1 UDPv6-ss finding, port
+20041), whitelisted by W2 with derived-counter accounting; B1's
+UDPv6-netstat findings are compared unwhitelisted and byte-identical. R13
+is verified at runtime: both binaries recorded 327,675 `listen()` calls
+(backlog 1) via an LD_PRELOAD counter (strace unusable under Rosetta).
+**Behavioural parity is therefore claimed within the M4-verified scope
+only** (single emulated environment, fixture-driven); the cross-distro /
+native-hardware matrix (M5) remains pending, and no "complete parity"
+claim is made. Full detail and artifacts: `TESTING.md` §4 and
+`regression-evidence/m4-2026-12-07/`.

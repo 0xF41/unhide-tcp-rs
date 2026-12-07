@@ -71,17 +71,26 @@ an externally supplied source checkout (`UNHIDE_TCP_REF_SRC`; the reference
 is never bundled — upstream is unlicensed, risk R1). Method:
 
 - Fixture servers (`scripts/regression-fixtures.py`) hold controlled sockets
-  on fixed high ports (20001–20031, outside the ephemeral range).
+  on fixed high ports (20001–20041, outside the ephemeral range): TCP/UDP
+  v4, TCPv6-only, dual-stack (`V6ONLY=0`), a visible UDPv6 socket, and a
+  deliberately hidden UDPv6 socket (20041).
 - Fake `netstat`/`ss` wrappers hide most fixture ports from the baseline,
   so **both** implementations must detect and report them identically —
   exercising the hidden-port path end to end. Port 20031 stays visible
-  (UDPv6 normal path).
+  (UDPv6 normal path); port 20041 exercises the D1/B2 region end to end.
 - Root mode: strict diff. Non-root mode: raises the descriptor limit and
   applies whitelists W1/W3 for the reference's `D2` leak-driven degraded
-  mode. W2 (both modes) whitelists the D1/B2 UDPv6-ss output region; D1
-  itself is verified by unit tests.
+  mode. W2 (both modes) whitelists the D1/B2 UDPv6-ss finding lines and —
+  because the ss summary counter derives from that region — corrects it by
+  exactly the W2-removed finding count on each side; counter sensitivity
+  outside the approved D1 region is preserved. D1 is also verified by unit
+  tests.
+- The release binary is resolved via `CARGO_TARGET_DIR` when set (the
+  validation image sets it), else the in-repo `target/`.
 - Up to 3 attempts (snapshot-race tolerance, analysis R6); failure artifacts
-  are copied to `regression-failures/`.
+  are copied to `regression-failures/`. Setting `REGRESSION_EVIDENCE_DIR`
+  additionally preserves, per attempt, the raw stdout/stderr, the
+  normalized copies, the diff, and both exit codes.
 
 ## 2. Validation commands (per milestone)
 
@@ -101,6 +110,8 @@ compiler and a Rust toolchain:
 git clone [redacted-private-reference-url] /tmp/unhide-tcp-ref
 UNHIDE_TCP_REF_SRC=/tmp/unhide-tcp-ref scripts/regression-test.sh          # non-root
 sudo env UNHIDE_TCP_REF_SRC=/tmp/unhide-tcp-ref PATH="$PATH" scripts/regression-test.sh  # strict
+# optional: preserve raw artifacts + exit codes per attempt
+REGRESSION_EVIDENCE_DIR=/tmp/m4-evidence UNHIDE_TCP_REF_SRC=/tmp/unhide-tcp-ref scripts/regression-test.sh
 ```
 
 The reference checkout stays outside this repository; the harness compiles
@@ -130,13 +141,16 @@ or new CLI options were added. Behavioural parity remains **not claimed**
 | Linux-only tests (`dual_stack`, `fd_cleanup`, privileged-port probe, **R13 `listen`**, call-site pin) | **Passing** in the validation container (Ubuntu 24.04, amd64 under Rosetta in an aarch64 Colima VM): **79 passed, 0 failed** = 73 asserted + 6 environment early-returns (`missing_shell` skips under user-mode emulation — exec-failure not propagated by `Command::spawn`; passes on real kernels/macOS; `fd_cleanup`×2 and `privileged_*`×3 skip as root) |
 | Non-root Linux, **standard** `ip_unprivileged_port_start=1024` | **Passing** (disposable container, uid 65534): `privileged_*`×3 and `fd_cleanup`×2 all **asserted**, with the EACCES-skip path genuinely exercised — D2 cleanup verified on the reference's leak path |
 | `c_atoi` vs host libc `atoi` | **Verified identical** on 39 edge cases incl. saturation/truncation |
-| Regression harness vs C reference | **Written and syntax-checked, NOT executed** — no behavioural validation claimed |
-| Behavioural parity claim | **Not made.** Per AGENTS.md §13, parity requires the regression evidence above; pending an M4 run |
+| Regression harness vs C reference | **Executed (M4, 2026-12-07)** — root strict mode and non-root mode (standard `ip_unprivileged_port_start=1024`, uid 65534), both **PARITY OK on attempt 1**: stdout byte-identical after whitelists, exit codes 0/0, findings reference=16 / rust raw=17 (the +1 is the D1 UDPv6-ss region, proven in raw artifacts). The W3-whitelisted EACCES region was verified byte-identical pre-whitelist (3,069 lines/side). Artifacts: `regression-evidence/m4-2026-12-07/` |
+| R13 scanner-level behavioural evidence | **Verified at runtime (M4):** an LD_PRELOAD listen-counter shim recorded exactly **327,675 `listen()` calls, all backlog=1, for BOTH the reference and the Rust binary** (= 5 TCP-probe passes × 65,535 free ports, quiet environment). `strace` is unusable under Rosetta (translated syscalls appear as opaque `syscall_0xNNN`; filters captured 0) — the structural source-pin test remains a code-level guard, distinct from this runtime evidence |
+| Behavioural parity claim | **Made within the M4-verified scope only:** single emulated environment (Ubuntu 24.04 amd64/Rosetta, kernel 6.8.0-117), fixture-driven, documented whitelists W1–W3, root + non-root. **Not** claimed beyond that scope — cross-distro/native matrix (M5) pending |
 
-When the harness runs clean (root mode, quiet environment), the parity
-claim can be made in this document with the run log attached; until then,
-the implementation is *designed* for byte-parity and *tested* for internal
-consistency, not yet *proven* equivalent against the reference.
+The M4 runs satisfy the clean-run condition **for the declared scope** (see
+table above), so the parity claim is made within that scope with the run
+artifacts preserved under `regression-evidence/m4-2026-12-07/`.
+Cross-distribution and native-hardware parity (M5) remains unproven; no
+"complete parity" claim is made. M4 milestone closure is pending user
+review of the closeout report.
 
 ## 5. Known flakiness sources
 
@@ -155,5 +169,11 @@ consistency, not yet *proven* equivalent against the reference.
   actual bind permissions of the tested port (e.g. attempt the bind and skip
   with a visible reason when it unexpectedly succeeds) rather than relying on
   a hardcoded sysctl threshold.
+- `strace`-based syscall tracing is **unusable under Rosetta/QEMU
+  emulation** (translated syscalls appear as opaque `syscall_0xNNN` and
+  syscall filters silently capture nothing). The M4 R13 evidence therefore
+  used a one-off `LD_PRELOAD` interposer (userspace interposition works
+  under translation); this is an experiment technique, not a test-suite
+  dependency.
 - Full-scan tests take ~7–9 s each on modest hardware (8 × 65535 probe
   iterations plus pipeline executions).
