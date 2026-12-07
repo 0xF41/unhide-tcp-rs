@@ -97,7 +97,13 @@ trap cleanup EXIT INT TERM
 
 # ---------------------------------------------------------------- build ----
 echo "== building C reference (into $WORK; source stays outside the repo) =="
-"$CC_BIN" -w "$UNHIDE_TCP_REF_SRC/detectsocket.c" -o "$WORK/ref-tool" 2>"$WORK/ref-build.log" || {
+# UNHIDE_TCP_REF_CFLAGS: optional extra compiler flags, supplied by the operator.
+# Newer gcc (14+) treats the reference's own void-with-return quirk (B5,
+# detectsocket.c:381/383) as a hard error; e.g. on Debian 13 / Fedora use
+#   UNHIDE_TCP_REF_CFLAGS=-Wno-error=return-mismatch
+# The reference source is NEVER modified; the flag only relaxes the diagnostic.
+# (Unquoted expansion is intentional so flags word-split.)
+"$CC_BIN" -w ${UNHIDE_TCP_REF_CFLAGS:-} "$UNHIDE_TCP_REF_SRC/detectsocket.c" -o "$WORK/ref-tool" 2>"$WORK/ref-build.log" || {
     echo "failed to build the C reference:" >&2
     cat "$WORK/ref-build.log" >&2
     exit 1
