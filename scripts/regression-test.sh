@@ -1,0 +1,251 @@
+#!/bin/sh
+# Regression harness: compares the Rust implementation's stdout against the
+# C reference, byte for byte, in a controlled Linux environment.
+#
+# The reference source is NOT bundled with this repository (upstream carries
+# no licence — see docs/REFERENCE_ANALYSIS.md, risk R1). Point
+# UNHIDE_TCP_REF_SRC at a local checkout containing detectsocket.c:
+#
+#     UNHIDE_TCP_REF_SRC=/path/to/[redacted-private-reference] scripts/regression-test.sh
+#
+# The C source is compiled into a temporary directory and never copied into
+# the repository.
+#
+# Requirements: Linux, a C compiler (CC or cc), python3, cargo, netstat
+# (net-tools), ss (iproute2), awk, grep, diff.
+#
+# Modes:
+#   root (euid 0)      strict comparison; full probe coverage.
+#   non-root           ports below 1024 fail with EACCES in both tools. The
+#                      C original leaks one descriptor per such port (deviation
+#                      D2) and can exhaust the descriptor table; the harness
+#                      raises the soft limit to the hard limit and whitelists
+#                      the affected diagnostic region (W1/W3 below).
+#
+# Method: fixture servers hold controlled sockets on fixed high ports
+# (scripts/regression-fixtures.py). Fake `netstat`/`ss` wrappers on PATH hide
+# most fixture ports from the baseline, so BOTH implementations must detect
+# and report them identically — exercising the hidden-port path end to end.
+# Port 20031 stays visible (UDPv6 normal path; deviation D1's output region
+# is left untouched by the fixtures).
+#
+# Whitelists applied before diffing (each traces to an approved deviation):
+#   W1 (ref side):  "can't create socket while checking port ..." storms —
+#                   caused by the reference's descriptor leaks (D2), which
+#                   the leak-free Rust build cannot reproduce.
+#   W2 (both sides): "Found hidden source UDPv6 port ... in ss command"
+#                   findings — the reference's uninitialised sockaddr_in
+#                   (defect B2) makes that confirmation unreachable, while
+#                   the fixed Rust build reports hidden UDPv6 sockets (D1).
+#                   D1 behaviour itself is covered by unit tests.
+#   W3 (non-root, both sides): privileged-port (<1024) bind diagnostics.
+#
+# Mismatches are retried up to 3 times (the snapshot race documented in
+# docs/REFERENCE_ANALYSIS.md R6 makes transient environment drift possible);
+# failure artifacts are copied to regression-failures/ under the repo root.
+
+set -eu
+
+REPO=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+die() {
+    echo "regression-test: $*" >&2
+    exit 2
+}
+
+: "${UNHIDE_TCP_REF_SRC:?set UNHIDE_TCP_REF_SRC to a local checkout of [redacted-private-reference] (containing detectsocket.c); the reference is not bundled with this repository}"
+[ -f "$UNHIDE_TCP_REF_SRC/detectsocket.c" ] || die "detectsocket.c not found in UNHIDE_TCP_REF_SRC"
+[ -f "$UNHIDE_TCP_REF_SRC/detectsocket.h" ] || die "detectsocket.h not found in UNHIDE_TCP_REF_SRC"
+
+[ "$(uname -s)" = "Linux" ] || die "this harness requires Linux (netstat -tanp4 / ss semantics)"
+
+for tool in python3 cargo awk grep diff; do
+    command -v "$tool" >/dev/null 2>&1 || die "required tool not found: $tool"
+done
+CC_BIN=${CC:-cc}
+command -v "$CC_BIN" >/dev/null 2>&1 || die "C compiler not found (set CC)"
+
+REAL_NETSTAT=$(command -v netstat 2>/dev/null || true)
+REAL_SS=$(command -v ss 2>/dev/null || true)
+if [ -z "$REAL_SS" ]; then
+    for candidate in /usr/sbin/ss /sbin/ss /bin/ss; do
+        [ -x "$candidate" ] && REAL_SS=$candidate && break
+    done
+fi
+[ -n "$REAL_NETSTAT" ] || die "netstat (net-tools) not found"
+[ -n "$REAL_SS" ] || die "ss (iproute2) not found"
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/unhide-tcp-regression.XXXXXX")
+FIX_PID=""
+cleanup() {
+    if [ -n "$FIX_PID" ]; then
+        kill "$FIX_PID" 2>/dev/null || true
+        wait "$FIX_PID" 2>/dev/null || true
+    fi
+    rm -rf "$WORK"
+}
+trap cleanup EXIT INT TERM
+
+# ---------------------------------------------------------------- build ----
+echo "== building C reference (into $WORK; source stays outside the repo) =="
+"$CC_BIN" -w "$UNHIDE_TCP_REF_SRC/detectsocket.c" -o "$WORK/ref-tool" 2>"$WORK/ref-build.log" || {
+    echo "failed to build the C reference:" >&2
+    cat "$WORK/ref-build.log" >&2
+    exit 1
+}
+
+echo "== building Rust release =="
+(cd "$REPO" && cargo build --release) >/dev/null
+
+# ------------------------------------------------------------- fixtures ----
+echo "== starting fixture sockets =="
+python3 "$REPO/scripts/regression-fixtures.py" >"$WORK/fixtures.out" 2>"$WORK/fixtures.err" &
+FIX_PID=$!
+ready=0
+i=0
+while [ "$i" -lt 20 ]; do
+    if grep -q "^READY$" "$WORK/fixtures.out" 2>/dev/null; then
+        ready=1
+        break
+    fi
+    if ! kill -0 "$FIX_PID" 2>/dev/null; then
+        break
+    fi
+    sleep 1
+    i=$((i + 1))
+done
+if [ "$ready" -ne 1 ]; then
+    echo "fixtures failed to start (a fixture port may be occupied):" >&2
+    cat "$WORK/fixtures.out" >&2 || true
+    cat "$WORK/fixtures.err" >&2 || true
+    exit 1
+fi
+cat "$WORK/fixtures.out"
+
+# Sanity (informational): fixtures should be visible in real tool output.
+for p in 20001 20011 20021 20022 20031; do
+    if ! { "$REAL_NETSTAT" -tan 2>/dev/null; "$REAL_SS" -tan 2>/dev/null; } | grep -q ":$p"; then
+        echo "warning: fixture port $p not visible in netstat/ss output" >&2
+    fi
+done
+
+# ----------------------------------------------------------- fake tools ----
+# Hide the fixture ports from the baseline so both implementations must
+# report them; 20031 stays visible (UDPv6 normal path).
+HIDDEN='(20001|20002|20011|20012|20021|20022)'
+mkdir -p "$WORK/bin"
+cat >"$WORK/bin/netstat" <<EOF
+#!/bin/sh
+"$REAL_NETSTAT" "\$@" | grep -v -E ':$HIDDEN([^0-9]|\$)'
+EOF
+cat >"$WORK/bin/ss" <<EOF
+#!/bin/sh
+"$REAL_SS" "\$@" | grep -v -E ':$HIDDEN([^0-9]|\$)'
+EOF
+chmod +x "$WORK/bin/netstat" "$WORK/bin/ss"
+
+# ------------------------------------------------------------- mode setup --
+if [ "$(id -u)" -eq 0 ]; then
+    NONROOT=0
+    echo "== mode: root (strict comparison) =="
+else
+    NONROOT=1
+    echo "== mode: non-root (W1/W3 whitelists active) =="
+    hard=$(ulimit -Hn 2>/dev/null || echo 0)
+    case $hard in
+        ''|*[!0-9]*) hard=0 ;;
+    esac
+    if [ "$hard" -ge 8192 ]; then
+        ulimit -n "$hard"
+    else
+        echo "warning: nofile hard limit is $hard (< 8192); the reference's descriptor leaks (D2) may compromise the comparison" >&2
+    fi
+fi
+
+# ------------------------------------------------------ normalisation ------
+cat >"$WORK/normalize.awk" <<'AWKEOF'
+# W1 (deviation D2), reference side only: descriptor-leak storms.
+/can.t create socket while checking port/ {
+    if (side == "ref") next
+}
+# W2 (deviation D1 / reference defect B2), both sides: hidden-UDPv6 ss
+# findings. D1 behaviour is verified by unit tests, not by this diff.
+/Found hidden source UDPv6 port that did not appear in ss command/ {
+    next
+}
+# W3 (non-root only, both sides): privileged-port bind diagnostics.
+nonroot == 1 && /bind to socket while checking port/ {
+    s = $0
+    sub(/^.*bind to socket while checking port /, "", s)
+    sub(/[^0-9].*$/, "", s)
+    if (s != "" && s + 0 < 1024) next
+}
+{ print }
+AWKEOF
+
+# ---------------------------------------------------------------- runs -----
+run_pair() {
+    n=$1
+    echo "== attempt $n: running reference then Rust binary =="
+    ref_code=0
+    PATH="$WORK/bin:$PATH" "$WORK/ref-tool" >"$WORK/ref.out" 2>"$WORK/ref.err" || ref_code=$?
+    rust_code=0
+    PATH="$WORK/bin:$PATH" "$REPO/target/release/unhide-tcp" >"$WORK/rust.out" 2>"$WORK/rust.err" || rust_code=$?
+
+    # B4: both binaries exit 0 for normal completion.
+    if [ "$ref_code" -ne 0 ] || [ "$rust_code" -ne 0 ]; then
+        echo "exit codes: ref=$ref_code rust=$rust_code (expected 0 and 0)" >&2
+        return 1
+    fi
+
+    # D4: the additive privilege warning appears on stderr exactly when
+    # unprivileged, and never on stdout.
+    if [ "$NONROOT" -eq 1 ]; then
+        grep -q "not running as root" "$WORK/rust.err" || {
+            echo "D4 warning missing from Rust stderr" >&2
+            return 1
+        }
+    else
+        grep -q "not running as root" "$WORK/rust.err" && {
+            echo "unexpected D4 warning in a root run" >&2
+            return 1
+        }
+    fi
+    grep -q "not running as root" "$WORK/rust.out" && {
+        echo "D4 warning leaked to Rust stdout" >&2
+        return 1
+    }
+
+    awk -v side=ref -v nonroot="$NONROOT" -f "$WORK/normalize.awk" "$WORK/ref.out" >"$WORK/ref.norm"
+    awk -v side=rust -v nonroot="$NONROOT" -f "$WORK/normalize.awk" "$WORK/rust.out" >"$WORK/rust.norm"
+
+    if diff -u "$WORK/ref.norm" "$WORK/rust.norm" >"$WORK/diff.txt"; then
+        ref_findings=$(grep -c "Found hidden source" "$WORK/ref.out" || true)
+        rust_findings=$(grep -c "Found hidden source" "$WORK/rust.out" || true)
+        echo "PARITY OK (attempt $n): stdout identical after whitelists"
+        echo "  findings: reference=$ref_findings rust=$rust_findings (quiet-environment expectation: 16 each; extra findings indicate environment sockets the tools disagree on)"
+        return 0
+    fi
+    echo "stdout mismatch (attempt $n); first diff lines:" >&2
+    head -n 40 "$WORK/diff.txt" >&2
+    return 1
+}
+
+attempt=1
+while :; do
+    pair_code=0
+    run_pair "$attempt" || pair_code=$?
+    if [ "$pair_code" -eq 0 ]; then
+        exit 0
+    fi
+    if [ "$attempt" -ge 3 ]; then
+        faildir="$REPO/regression-failures/failure-$(date +%Y%m%d-%H%M%S)"
+        mkdir -p "$faildir"
+        cp "$WORK/ref.out" "$WORK/rust.out" "$WORK/diff.txt" "$faildir/" 2>/dev/null || true
+        cp "$WORK/ref.err" "$WORK/rust.err" "$faildir/" 2>/dev/null || true
+        echo "comparison failed after $attempt attempts; artifacts: $faildir" >&2
+        exit 1
+    fi
+    echo "retrying (attempt $((attempt + 1)) of 3) ..."
+    attempt=$((attempt + 1))
+done
