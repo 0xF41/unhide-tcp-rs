@@ -2,8 +2,10 @@
 
 **Historical scope:** these results describe the M5 build, which scanned
 both families and ignored CLI arguments. The later CLI extension defaults
-to IPv4 and adds `-h`, `-4`, and `-6`; use `-4 -6` for the M5 scan scope.
-The new CLI is not covered by these historical Linux regression results.
+to IPv4 and adds `-h`, `-4`, `-6`, `--ss-only`, `--netstat-only`, and
+`--no-colour`, plus terminal-gated colour (D8); use `-4 -6` for the M5
+scan scope. The new CLI is not covered by these historical Linux
+regression results.
 
 **Supported-platform matrix and scoped validation conclusion** for the
 `unhide-tcp` Rust reimplementation. Milestone M5 (native Linux &

@@ -118,8 +118,8 @@ Faithfulness properties:
 
 ## 6. Deviation log
 
-Approved deviations (decisions D1–D5, user-approved) and reference defects
-(B1–B6). Nothing else deviates. For completeness, two further
+Approved deviations (decisions D1–D5 and D8, user-approved) and reference
+defects (B1–B6). Nothing else deviates. For completeness, two further
 recorded items are *not* approved deviations: (a) the whole-line-vs-29-
 character-`fgets` parsing-mechanics difference is disclosed in §5 and argued
 equivalent for realistic tool output under B6; (b) stdout buffering/
@@ -179,21 +179,43 @@ may return EACCES), possibly reducing scan coverage.`
 ### D5 — CLI extension and IPv4-only default (supersedes ignored arguments)
 
 **Reference**: no CLI; `main` ignores `argc`/`argv` (dead `argp.h`/
-`getopt.h` includes), and scans both families. **Earlier builds** ignored
-arguments for parity. **This build**, by explicit user request, supports
-`-h`/`--help` (usage only, exit 0), `-4` (IPv4), and `-6` (IPv6).
-Family flags combine in either order; duplicates are harmless. No family
-flags defaults to IPv4. Unknown arguments exit 2 without scanning.
+`getopt.h` includes), and scans both families with both tools. **Earlier
+builds** ignored arguments for parity. **This build**, by explicit user
+request, supports `-h`/`--help` (usage only, exit 0), `-4` (IPv4), `-6`
+(IPv6), `--ss-only` / `--netstat-only` (tool restriction), and
+`--no-colour` (alias `--no-color`; see D8). Family flags combine in
+either order; duplicates are harmless; no family flag defaults to IPv4.
+Tool flags: neither selects both tools; each restricts the scan to one
+tool's phases, and supplying both is a usage error (exit 2), as unknown
+arguments are.
 
-IPv4-only and IPv6-only each run four phases. Unselected families are
-neither snapshotted nor probed, so IPv4-only scans provide no IPv6 coverage.
-`-4 -6` retains the original eight-phase order, probe semantics, and output
-formats, including B1. Normal scan completion still exits 0 (B4).
-The regression harness explicitly passes `-4 -6`; earlier M4/M5 evidence
-predates this CLI extension and is not validation of the new CLI.
-Regression coverage: `tests/cli_parity.rs` checks default IPv4, each
-explicit family, both families in either order (including duplicates),
-help without scanning, and argument errors without scanning.
+Every selected tool × family pair contributes its TCP and UDP phases in
+the original order; unselected dimensions are neither snapshotted nor
+probed, so a restricted scan provides no coverage for what it skips. The
+full `-4 -6` scan retains the original eight-phase order, probe semantics,
+and output formats, including B1. Normal scan completion still exits 0
+(B4). The regression harness explicitly passes `-4 -6` (the full
+reference scope); earlier M4/M5 evidence predates this CLI extension and
+is not validation of the new CLI. Regression coverage:
+`tests/cli_parity.rs` checks the default scan, every flag combination
+that restricts families or tools (exact selected-phase order asserted per
+run), escape-free piped stdout, help without scanning, and argument
+errors without scanning.
+
+### D8 — Terminal colour (user-requested)
+
+**Reference**: plain stdout and stderr in every context. **This build**:
+when the target stream is an interactive terminal and `--no-colour` was
+not given, emitted messages are wrapped in ANSI SGR escapes — banners
+bold, phase headers cyan, findings and the rootkit verdict bold red, tool
+summaries red, the clean verdict green, and `detectsocket.c:` diagnostics
+plus the D4 warning yellow. The colour layer is a pure classifier over
+the fixed, golden-tested message set (`output::colourise`); unrecognised
+text is emitted plain, and the reset is placed before a trailing newline
+so colour never bleeds. Piped, redirected, or harness-captured output
+contains no escape bytes, so D3 byte-exactness and all regression
+evidence are unaffected; `cli_parity.rs` asserts escape-free piped stdout
+for every flag combination. Colour is never forced onto a non-terminal.
 
 ### B1 — Reproduced reference defect: netstat-IPv6 UDP phase runs the TCP probe
 

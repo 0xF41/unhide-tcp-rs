@@ -15,6 +15,8 @@
 //! [`non_root_warning`] is the one additive message (approved decision D4):
 //! it goes to **stderr** only and never appears in the reference.
 
+use std::borrow::Cow;
+
 use crate::scanner::{Family, Proto, Tool};
 
 /// Socket-kind label used by phase headers and finding messages.
@@ -136,6 +138,38 @@ pub fn pipeline_error() -> &'static str {
 /// from the earlier blanket "cannot be probed" claim.
 pub fn non_root_warning() -> &'static str {
     "[*] WARNING: not running as root; ports below 1024 may not be probeable (bind may return EACCES), possibly reducing scan coverage.\n"
+}
+
+/// Terminal-colour layer (deviation D8): wrap a known message shape in ANSI
+/// SGR escapes. The scanner applies this only when the target stream is an
+/// interactive terminal and `--no-colour` was not given; piped, redirected,
+/// or harness-captured output never contains these bytes, so the D3
+/// byte-exact stdout contract is unaffected.
+///
+/// Classification is a pure function of the fixed, golden-tested message
+/// set; unrecognised text is returned unchanged. The reset is placed before
+/// a trailing newline so colour never bleeds past the end of a line.
+pub fn colourise(text: &str, enabled: bool) -> Cow<'_, str> {
+    if !enabled {
+        return Cow::Borrowed(text);
+    }
+    let codes = match text.trim_start_matches('\n') {
+        body if body.starts_with("==== ") => "\u{1b}[1m",
+        body if body.starts_with("Scanning for ") => "\u{1b}[36m",
+        body if body.starts_with("[*] WARNING: Found hidden source ") => "\u{1b}[1;31m",
+        body if body.starts_with("[*] WARNING: ") && body.contains("ports are found hidden") => {
+            "\u{1b}[31m"
+        }
+        body if body.starts_with("[*] WARNING: There may be a rootkit") => "\u{1b}[1;31m",
+        body if body.starts_with("Possible rootkits are currently not hiding") => "\u{1b}[32m",
+        body if body.starts_with("detectsocket.c:") => "\u{1b}[33m",
+        body if body.starts_with("[*] WARNING: not running as root") => "\u{1b}[33m",
+        _ => return Cow::Borrowed(text),
+    };
+    match text.strip_suffix('\n') {
+        Some(core) => Cow::Owned(format!("{codes}{core}\u{1b}[0m\n")),
+        None => Cow::Owned(format!("{codes}{text}\u{1b}[0m")),
+    }
 }
 
 #[cfg(test)]
@@ -346,5 +380,68 @@ mod tests {
         for text in stdout_strings {
             assert!(!text.contains("not running as root"));
         }
+    }
+
+    #[test]
+    fn colourise_wraps_every_known_message_class() {
+        assert_eq!(
+            colourise(banner_open(), true),
+            "\u{1b}[1m==== Scanning Hidden TCP/UDP Network Socket(s) ====\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(banner_close(), true),
+            "\u{1b}[1m\n==== Hidden TCP/UDP Network Socket(s) Scan Finished ====\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(&phase_header(Proto::Tcp, Family::V4, Tool::Netstat), true),
+            "\u{1b}[36m\nScanning for TCPv4 connections not found in netstat...\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(
+                &hidden_finding(Proto::Tcp, Family::V4, Tool::Netstat, 6767),
+                true
+            ),
+            "\u{1b}[1;31m[*] WARNING: Found hidden source TCPv4 port that did not appear in netstat command: 6767\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(&tool_summary(Tool::Ss, 1), true),
+            "\u{1b}[31m\n[*] WARNING: 1 ports are found hidden in ss output\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(rootkit_verdict(), true),
+            "\u{1b}[1;31m\n[*] WARNING: There may be a rootkit currently hiding the above tcp/udp network ports.\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(clean_verdict(), true),
+            "\u{1b}[32m\nPossible rootkits are currently not hiding any tcp/udp network ports.\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(&socket_create_failed(Proto::Tcp, 80), true),
+            "\u{1b}[33mdetectsocket.c: can't create socket while checking port 80/tcp\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(&udp_bind_failed(80, 13, Family::V6), true),
+            "\u{1b}[33mdetectsocket.c: can't bind to socket while checking port 80, errno = 13\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(&tcp6_rebind_failed(443), true),
+            "\u{1b}[33mdetectsocket.c: can't bind to socket while checking port 443\u{1b}[0m\n"
+        );
+        assert_eq!(
+            colourise(pipeline_error(), true),
+            "\u{1b}[33mdetectsocket.c: error in setcomparisonarray()\u{1b}[0m"
+        );
+        assert_eq!(
+            colourise(non_root_warning(), true),
+            "\u{1b}[33m[*] WARNING: not running as root; ports below 1024 may not be probeable (bind may return EACCES), possibly reducing scan coverage.\u{1b}[0m\n"
+        );
+    }
+
+    #[test]
+    fn colourise_is_transparent_when_disabled_or_unrecognised() {
+        let banner = banner_open();
+        assert!(matches!(colourise(banner, false), Cow::Borrowed(b) if b == banner));
+        let unknown = "a message shape the classifier does not know\n";
+        assert!(matches!(colourise(unknown, true), Cow::Borrowed(b) if b == unknown));
     }
 }

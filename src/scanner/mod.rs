@@ -64,7 +64,33 @@ impl Tool {
 /// Signature shared by the two probe state machines.
 type ProbeFn = fn(Proto, Family, &mut ScanState, &mut dyn FnMut(&str));
 
-/// Run the full eight-phase scan (reference `detectsocket`).
+/// Which phases a scan covers: address families and comparison tools
+/// (deviation D5). Each dimension is independent; unselected dimensions
+/// are neither snapshotted nor probed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScanScope {
+    /// Include the IPv4 phases.
+    pub ipv4: bool,
+    /// Include the IPv6 phases.
+    pub ipv6: bool,
+    /// Include the netstat tool phases.
+    pub netstat: bool,
+    /// Include the ss tool phases.
+    pub ss: bool,
+}
+
+impl ScanScope {
+    /// The reference's full scan: both families, both tools (eight phases).
+    pub const FULL: ScanScope = ScanScope {
+        ipv4: true,
+        ipv6: true,
+        netstat: true,
+        ss: true,
+    };
+}
+
+/// Run the full eight-phase scan (reference `detectsocket`), colouring
+/// output when the terminal allows it.
 ///
 /// Returns whether any finding was reported (the reference's `ret_code`).
 /// The binary exits 0 regardless of the result (approved deviation B4: the
@@ -73,26 +99,30 @@ type ProbeFn = fn(Proto, Family, &mut ScanState, &mut dyn FnMut(&str));
 /// stdout and stderr writes ignore errors, as the reference's `printf` does:
 /// a failed write must not change the scan or its exit status.
 pub fn run() -> bool {
-    run_for_families(true, true)
+    run_with_scope(ScanScope::FULL, true)
 }
 
-/// Scan only the selected address families, preserving reference phase order.
-/// Unselected families are neither snapshotted nor probed. Both protocols
-/// are scanned for each selected family. With neither selected, no probes run.
-pub fn run_for_families(ipv4: bool, ipv6: bool) -> bool {
-    use std::io::Write;
+/// Run the phases selected by `scope`, preserving the reference phase order
+/// within the selected dimensions. Emitted messages are colourised
+/// (deviation D8) only when `allow_colour` and the target stream is an
+/// interactive terminal; piped, redirected, or harness-captured output
+/// never contains escape sequences, so the byte-exact stdout contract
+/// (D3) is unaffected.
+pub fn run_with_scope(scope: ScanScope, allow_colour: bool) -> bool {
+    use std::io::{IsTerminal, Write};
     let stdout = std::io::stdout();
+    let colour_stdout = allow_colour && stdout.is_terminal();
     let mut out = stdout.lock();
     let stderr = std::io::stderr();
+    let colour_stderr = allow_colour && stderr.is_terminal();
     let mut err = stderr.lock();
-    let detected = run_with_families(
-        ipv4,
-        ipv6,
+    let detected = run_in(
+        scope,
         &mut |text: &str| {
-            let _ = out.write_all(text.as_bytes());
+            let _ = out.write_all(output::colourise(text, colour_stdout).as_bytes());
         },
         &mut |text: &str| {
-            let _ = err.write_all(text.as_bytes());
+            let _ = err.write_all(output::colourise(text, colour_stderr).as_bytes());
         },
     );
     let _ = out.flush();
@@ -103,15 +133,10 @@ pub fn run_for_families(ipv4: bool, ipv6: bool) -> bool {
 /// the exact stdout/stderr sequences without touching the real streams.
 #[cfg(test)]
 fn run_with(emit: &mut dyn FnMut(&str), emit_err: &mut dyn FnMut(&str)) -> bool {
-    run_with_families(true, true, emit, emit_err)
+    run_in(ScanScope::FULL, emit, emit_err)
 }
 
-fn run_with_families(
-    ipv4: bool,
-    ipv6: bool,
-    emit: &mut dyn FnMut(&str),
-    emit_err: &mut dyn FnMut(&str),
-) -> bool {
+fn run_in(scope: ScanScope, emit: &mut dyn FnMut(&str), emit_err: &mut dyn FnMut(&str)) -> bool {
     // Reference: priority bump first ("reduce risk of race condition").
     compat::reduce_scan_priority_best_effort();
 
@@ -126,7 +151,7 @@ fn run_with_families(
     let mut state = ScanState::new(Tool::Netstat);
 
     // ---- netstat, IPv4 ----
-    if ipv4 {
+    if scope.netstat && scope.ipv4 {
         switch_cmd(&mut state, Tool::Netstat, Family::V4, emit);
         run_phase(
             &mut state,
@@ -146,7 +171,7 @@ fn run_with_families(
         );
     }
     // ---- netstat, IPv6 ----
-    if ipv6 {
+    if scope.netstat && scope.ipv6 {
         switch_cmd(&mut state, Tool::Netstat, Family::V6, emit);
         run_phase(
             &mut state,
@@ -178,7 +203,7 @@ fn run_with_families(
     }
 
     // ---- ss, IPv4 ----
-    if ipv4 {
+    if scope.ss && scope.ipv4 {
         switch_cmd(&mut state, Tool::Ss, Family::V4, emit);
         run_phase(
             &mut state,
@@ -198,7 +223,7 @@ fn run_with_families(
         );
     }
     // ---- ss, IPv6 ----
-    if ipv6 {
+    if scope.ss && scope.ipv6 {
         switch_cmd(&mut state, Tool::Ss, Family::V6, emit);
         run_phase(
             &mut state,

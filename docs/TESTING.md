@@ -22,7 +22,9 @@ status of this reimplementation.
 - `output` — golden-string tests for every formatter against the reference
   `printf` strings (all eight phase-header and finding variants, unpluralised
   summaries, IPv4/IPv6 punctuation difference, the no-trailing-newline
-  pipeline diagnostic, D4 warning discipline).
+  pipeline diagnostic, D4 warning discipline), plus the D8 colour
+  classifier: every message class wrapped with its SGR codes when enabled,
+  and text left byte-identical when disabled or unrecognised.
 - `scanner::command_ports` — the eight pipeline strings byte-identical to
   the reference source; pipeline selection; parsing of fake command output
   (blank lines → inert 0, missing trailing newline, exit-status ignored,
@@ -47,11 +49,14 @@ status of this reimplementation.
 
 ### Integration tests (`tests/`)
 
-- `cli_parity.rs` (cross-platform) — checks default IPv4, explicit `-4`,
-  `-6`, both flags in either order and repeated flags, exact selected-phase
-  order, exit 0 on scan completion, banners and stderr-only privilege
-  warnings. Help exits without scanning; unknown arguments exit 2 without
-  scanning. This supersedes the earlier ignored-arguments D5 test.
+- `cli_parity.rs` (cross-platform) — checks the default scan, every flag
+  combination that restricts families (`-4`, `-6`, both, reordered) or
+  tools (`--netstat-only`, `--ss-only`, and their mutual-exclusion
+  error), exact selected-phase order, escape-free piped stdout (D8),
+  `--no-colour`/`--no-color` acceptance, exit 0 on scan completion,
+  banners, and stderr-only privilege warnings.
+  Help exits without scanning; unknown arguments exit 2 without scanning.
+  This supersedes the earlier ignored-arguments D5 test.
 - `dual_stack.rs` (Linux only) — the documented dual-stack false positive:
   a `V6ONLY=0` v6 listener is reported as hidden TCPv4 when
   `net.ipv6.bindv6only=0` and the host's netstat does not list the port

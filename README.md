@@ -96,14 +96,24 @@ sudo ./target/release/unhide-tcp    # IPv4 only (default)
 sudo ./target/release/unhide-tcp -4 # IPv4 only
 sudo ./target/release/unhide-tcp -6 # IPv6 only
 sudo ./target/release/unhide-tcp -4 -6 # both families; all eight phases
+sudo ./target/release/unhide-tcp --netstat-only # netstat phases only
+sudo ./target/release/unhide-tcp --ss-only      # ss phases only
 ```
 
 `-h` and `--help` print usage and exit without scanning. Family flags are
 additive and may appear in either order: `-6 -4` also scans both families.
-Neither flag means `-4`, not both. Unknown arguments exit with status 2
-without scanning. IPv4-only and IPv6-only runs each execute four phases;
-`-4 -6` executes the original eight-phase sequence. This CLI extension
+Neither flag means `-4`, not both. `--netstat-only` and `--ss-only`
+restrict the scan to one tool's phases; with neither, both tools are
+scanned, and supplying both is an error (status 2). Every selected tool ×
+family pair contributes its TCP and UDP phases (`-4 -6` executes the
+original eight-phase sequence). Unknown arguments exit with status 2
+without scanning. This CLI extension
 supersedes the earlier ignored-arguments behaviour (D5).
+
+On an interactive terminal the output is coloured (findings and warnings
+red, clean verdict green, diagnostics yellow; deviation D8). Piped or
+redirected output is always plain and byte-identical to the reference;
+`--no-colour` (alias `--no-color`) disables terminal colour.
 
 Run as root for full coverage of the selected families; for unprivileged runs, probing of
 ports below 1024 may fail (`bind()` returns `EACCES` where the kernel
@@ -117,7 +127,8 @@ reported (parity with the reference, deviation B4).
 
 These are illustrative examples, not captured infection evidence. They
 assume a root run with `-4 -6` on Linux with working `netstat`, `ss`, and `awk`, no
-tool errors, and a stable socket population during the scan.
+tool errors, and a stable socket population during the scan. The examples
+are shown plain, as piped output is; interactive terminals add colour (D8).
 
 ### Expected clean-system output — no discrepancies found
 
@@ -267,14 +278,17 @@ to the original C implementation:
 - **Dead code not ported (reference defect B5)** — the reference's
   unreachable post-`listen()` errno branch and dead tool-selection flags
   are omitted; they cannot affect output.
+- **Interactive colour (D8)** — ANSI colours appear only on an interactive
+  terminal; piped stdout remains byte-exact (D3), so regression
+  comparisons are unaffected. `--no-colour` disables it.
 
 Everything else is preserved for compatibility: the eight-phase scan
 order, the bind-probe differential, the `netstat`/`ss` + awk pipelines,
 and the reference's stdout message formats (decision D3) — including its
 quirks (unpluralised summaries, `detectsocket.c:` diagnostic prefixes).
-The exit status remains 0 for normal scan completion (B4). Help and
-family-selection options now supersede the ignored-arguments behaviour
-(D5); use `-4 -6` for the original scan scope. The reference's known defects and
+The exit status remains 0 for normal scan completion (B4). Help,
+family-selection, and tool-selection options now supersede the
+ignored-arguments behaviour (D5); use `-4 -6` for the original scan scope. The reference's known defects and
 false positives remain (see **Limitations**, including the preserved
 UDPv6-netstat labelling defect B1). Output differences occur only in the
 documented deviation regions (D1/D2; harness whitelists W1–W3 — see
