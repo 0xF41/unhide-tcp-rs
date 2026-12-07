@@ -150,14 +150,25 @@ or new CLI options were added. Behavioural parity remains **not claimed**
 | `c_atoi` vs host libc `atoi` | **Verified identical** on 39 edge cases incl. saturation/truncation |
 | Regression harness vs C reference | **Executed (M4, 2026-12-07)** — root strict mode and non-root mode (standard `ip_unprivileged_port_start=1024`, uid 65534), both **PARITY OK on attempt 1**: stdout byte-identical after whitelists, exit codes 0/0, findings reference=16 / rust raw=17 (the +1 is the D1 UDPv6-ss region, proven in raw artifacts). The W3-whitelisted EACCES region was verified byte-identical pre-whitelist (3,069 lines/side). Artifacts: `regression-evidence/m4-2026-12-07/` |
 | R13 scanner-level behavioural evidence | **Verified at runtime (M4):** an LD_PRELOAD listen-counter shim recorded exactly **327,675 `listen()` calls, all backlog=1, for BOTH the reference and the Rust binary** (= 5 TCP-probe passes × 65,535 free ports, quiet environment). `strace` is unusable under Rosetta (translated syscalls appear as opaque `syscall_0xNNN`; filters captured 0) — the structural source-pin test remains a code-level guard, distinct from this runtime evidence. **Clarification (post-M4 review):** the shim runs were **fixture-free** (the harness had exited and its cleanup trap killed the fixtures; the container's listener tables were confirmed empty). Reconciliation: 327,675 = 5 TCP-probe passes × 65,535 **successful binds** — exactly one `listen()` per successful bind, zero per failed bind; the exact count also proves no dead-branch double-`listen` fired. Identical counts on both sides ⇒ a stable environment across the two runs; the shim counted the main process only (popen children never call `listen()`) |
-| Behavioural parity claim | **Made within the M4-verified scope only:** single emulated environment (Ubuntu 24.04 amd64/Rosetta, kernel 6.8.0-117), fixture-driven, documented whitelists W1–W3, root + non-root. **Not** claimed beyond that scope — cross-distro/native matrix (M5) pending |
+| Behavioural parity claim | **Made within the M4+M5-verified scope:** supplementary emulated x86_64 (M4) and **native arm64** (M5: Ubuntu 24.04, Debian 13, Fedora 45 containers on an Apple-virtualization VM without syscall translation; root+non-root on Ubuntu; gawk/mawk/busybox awk), fixture-driven, documented whitelists W1–W3. Explicit platform matrix and limitations: **`docs/VALIDATION_MATRIX.md`** |
 
-The M4 runs satisfy the clean-run condition **for the declared scope** (see
-table above), so the parity claim is made within that scope with the run
-artifacts preserved under `regression-evidence/m4-2026-12-07/`.
-Cross-distribution and native-hardware parity (M5) remains unproven; no
-"complete parity" claim is made. M4 milestone closure is pending user
-review of the closeout report.
+**M4 status: CLOSED** (2026-12-07, approved within the documented regression
+scope; artifacts under `regression-evidence/m4-2026-12-07/`).
+
+**M5 (native & cross-distribution validation, 2026-12-07):** executed on
+**native arm64** (Colima `vz` VM — Apple hardware virtualization, no syscall
+translation): Ubuntu 24.04 / Debian 13 / Fedora 45 containers — gates green
+on all three (79 passed each; `missing_shell` asserted natively), root
+regressions **PARITY OK** on all three (findings 16/17). Ubuntu additionally
+verified: full root+non-root regression, awk comparison (gawk 5.2.1 /
+5.4.1 / mawk 1.3.4 / busybox 1.36.1 — all PARITY OK), native strace R13
+confirmation (327,675 `listen()` calls, both binaries), and the W1
+exhaustion exercise (deliberately not whitelisted). Arch Linux untested (no
+arm64 image published). gcc ≥ 14 hard-errors on the reference's B5
+void-with-return quirk; handled via an operator-supplied compiler flag
+without modifying the reference. **Explicit supported-platform matrix and
+scoped conclusion: `docs/VALIDATION_MATRIX.md`;** no "complete parity"
+claim is made.
 
 ## 5. Known flakiness sources
 

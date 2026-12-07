@@ -50,6 +50,10 @@ deviation log: `docs/DETECTION_METHODS.md`.
 - `awk` with POSIX regex field support (mawk/gawk/busybox awk all work).
 - `/bin/sh` (the pipelines run through it, as `popen` does).
 
+Validated natively (arm64, no syscall translation): Ubuntu 24.04, Debian 13,
+Fedora 45 — see `docs/VALIDATION_MATRIX.md` for the full supported-platform
+matrix, scoped validation conclusion and limitations.
+
 ## Build
 
 Requires a stable Rust toolchain (1.85+, edition 2024):
@@ -109,6 +113,8 @@ reference has no such warning.
 - `docs/ARCHITECTURE.md` — Rust module structure and data flow
 - `docs/DETECTION_METHODS.md` — detection algorithms + deviation log
 - `docs/TESTING.md` — testing methodology and validation status
+- `docs/VALIDATION_MATRIX.md` — supported-platform matrix and scoped
+  validation conclusion
 - `scripts/regression-test.sh` — stdout-comparison harness against the C
   reference (reference source supplied externally; never bundled)
 

@@ -297,8 +297,22 @@ is verified at runtime: both binaries recorded 327,675 `listen()` calls
 (backlog 1) via an LD_PRELOAD counter in a **fixture-free** quiet
 environment — exactly 5 TCP-probe passes × 65,535 successful binds, i.e.
 one `listen()` per successful bind (strace unusable under Rosetta).
-**Behavioural parity is therefore claimed within the M4-verified scope
+**Behavioural parity is
+therefore claimed within the M4-verified scope
 only** (single emulated environment, fixture-driven); the cross-distro /
 native-hardware matrix (M5) remains pending, and no "complete parity"
 claim is made. Full detail and artifacts: `TESTING.md` §4 and
 `regression-evidence/m4-2026-12-07/`.
+
+**M5 (2026-12-07):** validation extended to **native arm64**
+(Apple-virtualization VM, no syscall translation) — Ubuntu 24.04, Debian 13
+and Fedora 45 containers: gates green on all three, root regressions
+**PARITY OK** on all three (findings 16/17). Ubuntu additionally verified
+the non-root regression (W3 region byte-identical pre-whitelist), three
+awk implementations (gawk 5.2.1/5.4.1, mawk 1.3.4, busybox 1.36.1 — all
+PARITY OK), native strace R13 confirmation (327,675 `listen()` calls for
+both binaries), and the W1 exhaustion regime (reference degrades, Rust
+completes; mismatch deliberately not whitelisted). gcc ≥ 14 hard-errors on
+the reference's B5 void-with-return quirk; addressed via an operator-supplied
+compiler flag (`UNHIDE_TCP_REF_CFLAGS`) without modifying the reference.
+Explicit matrix: `docs/VALIDATION_MATRIX.md`.
