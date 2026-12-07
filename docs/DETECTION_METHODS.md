@@ -264,6 +264,13 @@ language: *the M2 implementation requirements are satisfied under the tested
 conditions below; C-reference behavioural parity and the native Linux /
 cross-distribution matrix remain pending (M4/M5).*
 
+**M3 status: CLOSED** (2026-12-07): Phase 6 (output and usability) adopted
+as a verification-focused M3 by user decision. All acceptance criteria were
+verified against the M2-CLOSED baseline (git `0f100b1`) with **zero code
+changes** — output contract, message coverage, error reporting/D4, CLI
+compatibility (D5/B4) and gates; evidence in `TESTING.md` §4 and the M3
+closeout report. No detection, stdout, CLI or deviation changes.
+
 Unit, integration and structural tests pass on the development host (macOS:
 **72 asserted, 0 skipped**) and in the Linux validation container
 (`scripts/validation/Dockerfile`, Ubuntu 24.04: **79 passed, 0 failed** = 73

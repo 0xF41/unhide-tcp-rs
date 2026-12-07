@@ -113,6 +113,17 @@ language: *the M2 implementation requirements are satisfied under the tested
 conditions below; C-reference behavioural parity and the native Linux /
 cross-distribution matrix remain pending (M4/M5).*
 
+**M3 status: CLOSED** (2026-12-07). M3 = AGENTS.md Phase 6 (output and
+usability), formally adopted as a verification-focused milestone by user
+decision (the original M3 spec was unrecoverable; this is a new scope
+decision, not a reconstruction). All acceptance criteria verified against
+the M2-CLOSED baseline (git `0f100b1`): reference output contract,
+message-class test coverage, error reporting + D4 stderr, CLI compatibility
+(D5/B4), and all gates green — with **zero code changes** (the M3-close
+commit is documentation-only). No verbosity, structured output, packaging,
+or new CLI options were added. Behavioural parity remains **not claimed**
+(M4).
+
 | Layer | Status |
 |---|---|
 | Unit + structural tests (cross-platform subset) | **Passing** on the development host (macOS, Rust 1.99): 71 lib + 1 integration = **72 asserted, 0 skipped** |
