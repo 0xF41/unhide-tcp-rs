@@ -134,6 +134,44 @@ reference has no such warning.
   indicates a discrepancy consistent with socket hiding — not proof of
   any specific rootkit.
 
+## Changes from the original implementation
+
+This project reimplements the C reference described above in Rust. The
+authoritative deviation log is [`docs/DETECTION_METHODS.md`](docs/DETECTION_METHODS.md)
+§6; formal change notices are in [`NOTICE`](NOTICE). In brief, relative
+to the original C implementation:
+
+- **Descriptor-leak fix (D2)** — the C original leaks a file descriptor
+  on each TCP failure path; unprivileged runs can exhaust the descriptor
+  table and degrade into "can't create socket" storms. This build owns
+  descriptors with RAII and leaks none. Detection results are unchanged;
+  only the degraded mode differs.
+- **Uninitialised-address fix (D1)** — the C original's confirmatory
+  rebind for dual-stack UDPv6 sockets uses an uninitialised address
+  (reference defect B2: the rebind fails `EINVAL`), so it cannot confirm
+  those findings. This build initialises the address, so hidden UDPv6
+  sockets can be reported in the `ss`-IPv6 UDP phase.
+- **No undefined behaviour on oversized baselines (reference defect B6)**
+  — the C original stores baselines in fixed 65,535-entry arrays with
+  unchecked indices; this build uses growable lists. No behavioural
+  difference for any realistic tool output.
+- **Non-root privilege warning (D4)** — an additive warning on **stderr
+  only** when not running as root; stdout is untouched.
+- **Dead code not ported (reference defect B5)** — the reference's
+  unreachable post-`listen()` errno branch and dead tool-selection flags
+  are omitted; they cannot affect output.
+
+Everything else is preserved for compatibility: the eight-phase scan
+order, the bind-probe differential, the `netstat`/`ss` + awk pipelines,
+and the reference's stdout message formats (decision D3) — including its
+quirks (unpluralised summaries, `detectsocket.c:` diagnostic prefixes).
+The exit status remains 0 for normal completion (B4), command-line
+arguments remain ignored (D5), and the reference's known defects and
+false positives remain (see **Limitations**, including the preserved
+UDPv6-netstat labelling defect B1). Output differences occur only in the
+documented deviation regions (D1/D2; harness whitelists W1–W3 — see
+`docs/VALIDATION_MATRIX.md`).
+
 ## Documentation
 
 - `docs/ARCHITECTURE.md` — Rust module structure and data flow
