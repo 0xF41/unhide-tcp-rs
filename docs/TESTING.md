@@ -68,7 +68,7 @@ status of this reimplementation.
 
 Byte-compares the Rust binary's stdout against the C reference built from
 an externally supplied source checkout (`UNHIDE_TCP_REF_SRC`; the reference
-is never bundled — upstream carries no licence). Method:
+is never bundled; the upstream C lineage is GPL-3.0+ — see `NOTICE`). Method:
 
 - Fixture servers (`scripts/regression-fixtures.py`) hold controlled sockets
   on fixed high ports (20001–20041, outside the ephemeral range): TCP/UDP

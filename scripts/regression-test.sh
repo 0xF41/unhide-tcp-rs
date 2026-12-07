@@ -2,8 +2,8 @@
 # Regression harness: compares the Rust implementation's stdout against the
 # C reference, byte for byte, in a controlled Linux environment.
 #
-# The reference source is NOT bundled with this repository (upstream carries
-# no licence — tracked as an open release blocker). Point
+# The reference source is NOT bundled with this repository (the upstream
+# C lineage is GPL-3.0-or-later — see NOTICE/LICENSE). Point
 # UNHIDE_TCP_REF_SRC at a local checkout containing detectsocket.c:
 #
 #     UNHIDE_TCP_REF_SRC=/path/to/reference-checkout scripts/regression-test.sh

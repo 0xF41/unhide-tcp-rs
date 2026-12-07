@@ -5,6 +5,11 @@ from the `netstat` and `ss` tools — the classic signature of a socket-hiding
 rootkit (e.g. LKM rootkits that hook the tools' data sources but not the
 kernel socket layer).
 
+The tool's behaviour and stdout are defined by compatibility with its C
+reference — the `unhide-tcp` hidden-port detector of the UnHide forensic
+toolkit (GPL-3.0-or-later); "the reference" below means that C
+implementation. It is never bundled or redistributed (see `NOTICE`).
+
 ## How detection works
 
 For each port `1..=65535` and each of eight phases (`netstat`/`ss` ×
@@ -22,7 +27,7 @@ flowchart TD
     S["Snapshot the baseline for the current phase — the ports the tool<br/>reports, via the reference's netstat/ss + awk pipelines.<br/>Eight phases, fixed order: (netstat or ss) × (IPv4 or IPv6) × (TCP or UDP)"]
     S --> P["For every port 1–65535: create a probe socket<br/>and bind() it to the wildcard address"]
     P --> B{"bind() result?"}
-    B -- "succeeds — port free" --> F["TCP probes: listen(fd, 1), then close<br/>(transient LISTEN state — R13 fidelity)"]
+    B -- "succeeds — port free" --> F["TCP probes: listen(fd, 1), then close<br/>(transient LISTEN state — reference fidelity)"]
     B -- "EADDRINUSE — port in use" --> L{"port listed in baseline?"}
     B -- "other errno (e.g. EACCES binding<br/>ports below 1024 when unprivileged)" --> E["UDP: print errno diagnostic<br/>TCP: skip silently"]
     L -- yes --> V["normal, visible socket"]
@@ -46,9 +51,10 @@ deviation log: `docs/DETECTION_METHODS.md`.
 
 - TCP and UDP, IPv4 and IPv6, both tools (`netstat` and `ss`), all eight
   reference phases in exact reference order.
-- Byte-exact stdout compatibility with the reference, including its
-  diagnostics and verdicts; exit status 0 for normal completion (as the
-  reference does).
+- Byte-exact stdout compatibility with the reference within the documented
+  deviation regions (whitelists W1–W3; see `docs/VALIDATION_MATRIX.md`),
+  including its diagnostics and verdicts; exit status 0 for normal
+  completion (as the reference does).
 - No file-descriptor leaks (the reference leaks on several TCP paths; fixed
   per approved deviation D2) and no undefined behaviour (the reference's
   uninitialised-address rebind bug is fixed per approved deviation D1).
@@ -122,6 +128,10 @@ reference has no such warning.
   empty baseline and every in-use port is reported (reference behaviour).
 - The UDPv6 phase difference noted in deviation D1 means this build can
   report hidden UDPv6 sockets that the C reference effectively cannot.
+- **Not a guarantee**: this is a forensic aid. A clean result does not
+  prove the absence of rootkits or hiding techniques, and a finding
+  indicates a discrepancy consistent with socket hiding — not proof of
+  any specific rootkit.
 
 ## Documentation
 
@@ -135,6 +145,12 @@ reference has no such warning.
 
 ## License
 
-Not yet decided. The upstream C reference carries no licence, and this
-crate is a clean-room reimplementation from behavioural analysis — decide
-the project licence before any distribution.
+GPL-3.0-or-later — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+Copyright (c) 2026 0xF41.
+
+This project is a derivative work: a Rust reimplementation of the
+`unhide-tcp` hidden-port detection behaviour from the UnHide forensic
+toolkit (Copyright © 2010-2024 Yago Jesus & Patrick Gouin), developed
+under a byte-for-byte stdout-parity mandate against a C reference that is
+itself an adaptation of it. The C reference is not redistributed;
+attribution and change notices are in `NOTICE`.

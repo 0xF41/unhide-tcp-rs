@@ -1,0 +1,53 @@
+NOTICE
+======
+
+unhide-tcp (Rust) — Linux-only rootkit detector
+Copyright (c) 2026 0xF41
+
+Derivation and attribution
+--------------------------
+This program is a derivative work: a Rust reimplementation of the
+"unhide-tcp" hidden-TCP/UDP-port detection behaviour from the UnHide
+forensic toolkit:
+
+    Copyright © 2010-2024 Yago Jesus & Patrick Gouin
+    License: GNU General Public License version 3 or later
+    (SPDX: GPL-3.0-or-later)
+    http://www.unhide-forensics.info
+
+It was developed under a byte-for-byte stdout-parity mandate against a
+C reference that is itself an adaptation of unhide-tcp (that adaptation
+is private and is not redistributed with this project). No upstream C
+source is copied verbatim; upstream-derived elements are limited to
+ideas, short functional diagnostic phrases, and function names.
+
+Changes relative to the upstream C lineage
+------------------------------------------
+- Reimplemented in Rust: RAII descriptor ownership, typed errors,
+  modular structure, unit/integration tests.
+- Eight-phase scanning: (netstat or ss) × (IPv4 or IPv6) × (TCP or UDP)
+  in fixed order, with awk-based baseline extraction.
+- Corrected reference defects: descriptor leaks on TCP failure paths and
+  an uninitialised-address rebind (documented deviations D1/D2); dead
+  branches and flags not ported (B5).
+- Added a stderr-only non-root privilege warning (deviation D4).
+- Every preserved reference defect and false positive is documented in
+  docs/DETECTION_METHODS.md.
+
+License
+-------
+Copyright (c) 2026 0xF41 for the Rust reimplementation; the upstream C
+lineage is Copyright © 2010-2024 Yago Jesus & Patrick Gouin.
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see https://www.gnu.org/licenses/.

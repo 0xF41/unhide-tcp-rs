@@ -16,9 +16,9 @@
 *.pem
 *.key
 
-# External C reference material — must never be bundled or committed.
-# The upstream reference carries no licence; the regression harness takes
-# it via UNHIDE_TCP_REF_SRC outside the repo and compiles it into a
+# External C reference material — must never be bundled or committed
+# (upstream lineage: GPL-3.0-or-later; see NOTICE). The regression harness
+# takes it via UNHIDE_TCP_REF_SRC outside the repo and compiles it into a
 # temporary directory.
 detectsocket.c
 detectsocket.h

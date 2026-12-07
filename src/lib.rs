@@ -4,11 +4,12 @@
 //! hidden from the `netstat` and `ss` tools — the classic signature of a
 //! socket-hiding rootkit.
 //!
-//! This crate is a clean-room Rust reimplementation of the detection
-//! *behaviour* of the C reference (private upstream); it shares no
-//! code with the reference. The full behavioural analysis is maintained in
-//! a private development archive; the deviation log will live in
-//! `docs/DETECTION_METHODS.md`.
+//! This crate is a Rust reimplementation of the detection *behaviour* of
+//! the UnHide "unhide-tcp" C lineage — a derivative work published under
+//! GPL-3.0-or-later (attribution and change notices: `NOTICE` at the
+//! repository root). No upstream C code is copied verbatim. The
+//! behavioural analysis is maintained privately; the deviation log lives
+//! in `docs/DETECTION_METHODS.md`.
 //!
 //! ## Detection model (preserved from the reference)
 //!

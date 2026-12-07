@@ -3,11 +3,12 @@ name = "unhide-tcp"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Linux rootkit detector: reports TCP/UDP ports hidden from netstat/ss via bind probing (clean-room Rust reimplementation; shares no code with the C reference)"
+license = "GPL-3.0-or-later"
+description = "Linux rootkit detector: reports TCP/UDP ports hidden from netstat/ss via bind probing (Rust reimplementation of the UnHide unhide-tcp detection behaviour; derivative work under GPL-3.0-or-later)"
 
-# No `license` field yet: the upstream C reference carries no licence and this
-# crate is a clean-room reimplementation from behavioural analysis. Decide
-# licensing before distribution.
+# Derivative work: Rust reimplementation of the UnHide "unhide-tcp" lineage
+# (Copyright © 2010-2024 Yago Jesus & Patrick Gouin, GPL-3.0-or-later).
+# Attribution and change notices: LICENSE and NOTICE.
 
 [dependencies]
 libc = "0.2"
