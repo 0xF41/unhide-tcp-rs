@@ -104,6 +104,12 @@ echo "== building C reference (into $WORK; source stays outside the repo) =="
 echo "== building Rust release =="
 (cd "$REPO" && cargo build --release) >/dev/null
 
+# Release binary path: cargo honours CARGO_TARGET_DIR when set (the
+# validation image sets it to /work/target), so resolve it the same way
+# instead of assuming the default in-repo target directory.
+BIN="${CARGO_TARGET_DIR:-$REPO/target}/release/unhide-tcp"
+[ -x "$BIN" ] || die "release binary not found at $BIN after build"
+
 # ------------------------------------------------------------- fixtures ----
 echo "== starting fixture sockets =="
 python3 "$REPO/scripts/regression-fixtures.py" >"$WORK/fixtures.out" 2>"$WORK/fixtures.err" &
@@ -201,7 +207,7 @@ run_pair() {
     ref_code=0
     PATH="$WORK/bin:$PATH" "$WORK/ref-tool" >"$WORK/ref.out" 2>"$WORK/ref.err" || ref_code=$?
     rust_code=0
-    PATH="$WORK/bin:$PATH" "$REPO/target/release/unhide-tcp" >"$WORK/rust.out" 2>"$WORK/rust.err" || rust_code=$?
+    PATH="$WORK/bin:$PATH" "$BIN" >"$WORK/rust.out" 2>"$WORK/rust.err" || rust_code=$?
 
     # B4: both binaries exit 0 for normal completion.
     if [ "$ref_code" -ne 0 ] || [ "$rust_code" -ne 0 ]; then
