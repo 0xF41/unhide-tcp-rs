@@ -176,11 +176,24 @@ may return EACCES), possibly reducing scan coverage.`
 > root" phrase asserted by `cli_parity.rs` and the regression harness, so no
 > test changes were required.
 
-### D5 — CLI arguments ignored
+### D5 — CLI extension and IPv4-only default (supersedes ignored arguments)
 
 **Reference**: no CLI; `main` ignores `argc`/`argv` (dead `argp.h`/
-`getopt.h` includes). **This build**: arguments are ignored; no options
-were invented.
+`getopt.h` includes), and scans both families. **Earlier builds** ignored
+arguments for parity. **This build**, by explicit user request, supports
+`-h`/`--help` (usage only, exit 0), `-4` (IPv4), and `-6` (IPv6).
+Family flags combine in either order; duplicates are harmless. No family
+flags defaults to IPv4. Unknown arguments exit 2 without scanning.
+
+IPv4-only and IPv6-only each run four phases. Unselected families are
+neither snapshotted nor probed, so IPv4-only scans provide no IPv6 coverage.
+`-4 -6` retains the original eight-phase order, probe semantics, and output
+formats, including B1. Normal scan completion still exits 0 (B4).
+The regression harness explicitly passes `-4 -6`; earlier M4/M5 evidence
+predates this CLI extension and is not validation of the new CLI.
+Regression coverage: `tests/cli_parity.rs` checks default IPv4, each
+explicit family, both families in either order (including duplicates),
+help without scanning, and argument errors without scanning.
 
 ### B1 — Reproduced reference defect: netstat-IPv6 UDP phase runs the TCP probe
 

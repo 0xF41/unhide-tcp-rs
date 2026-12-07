@@ -13,6 +13,9 @@
 //!
 //! ## Detection model (preserved from the reference)
 //!
+//! The CLI defaults to IPv4; use `-4 -6` for all eight phases described
+//! below, or `-h` for usage. The library's [`scanner::run`] still scans both.
+//!
 //! The tool enumerates ports `1..=65535` for each of eight phases
 //! (`netstat`/`ss` × IPv4/IPv6 × TCP/UDP, in a fixed order). For each port
 //! it attempts a `bind()` to the wildcard address. A port that is in use

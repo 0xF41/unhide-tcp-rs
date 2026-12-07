@@ -47,9 +47,11 @@ status of this reimplementation.
 
 ### Integration tests (`tests/`)
 
-- `cli_parity.rs` (cross-platform) — runs the built binary with bogus
-  arguments (D5): exit 0 (B4), banner-bracketed stdout, D4 warning on
-  stderr exactly when unprivileged.
+- `cli_parity.rs` (cross-platform) — checks default IPv4, explicit `-4`,
+  `-6`, both flags in either order and repeated flags, exact selected-phase
+  order, exit 0 on scan completion, banners and stderr-only privilege
+  warnings. Help exits without scanning; unknown arguments exit 2 without
+  scanning. This supersedes the earlier ignored-arguments D5 test.
 - `dual_stack.rs` (Linux only) — the documented dual-stack false positive:
   a `V6ONLY=0` v6 listener is reported as hidden TCPv4 when
   `net.ipv6.bindv6only=0` and the host's netstat does not list the port

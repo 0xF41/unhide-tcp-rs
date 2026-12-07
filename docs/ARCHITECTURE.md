@@ -1,6 +1,9 @@
 # ARCHITECTURE
 
 Rust module structure and data flow of the `unhide-tcp` reimplementation.
+The binary parses `-h`/`--help`, `-4`, and `-6` in `main.rs` and calls
+`scanner::run_for_families` (IPv4 by default). The full scan described below
+is selected with `-4 -6`; the library's `scanner::run()` retains that scope.
 The behavioural authority is the C reference implementation (its behavioural
 analysis is maintained privately, not published); this document maps the Rust
 side onto it.

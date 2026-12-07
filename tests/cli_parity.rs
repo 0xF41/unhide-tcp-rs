@@ -1,20 +1,13 @@
-//! End-to-end CLI parity checks (approved decisions D5 and B4): the binary
-//! ignores command-line arguments, exits 0 for normal completion regardless
-//! of findings, brackets its output with the reference's banners, and keeps
-//! the additive privilege warning (D4) on stderr only.
-//!
-//! Runs one full scan (~seconds); it is the only test that exercises
-//! `main`.
+//! End-to-end CLI checks: help, argument errors, family selection, exit
+//! status, reference banners, and stderr-only privilege warnings.
 
 use std::process::Command;
 
 use unhide_tcp::compat;
 
 #[test]
-fn binary_ignores_arguments_and_exits_zero() {
+fn binary_defaults_to_ipv4_and_exits_zero() {
     let output = Command::new(env!("CARGO_BIN_EXE_unhide-tcp"))
-        .arg("--some-unknown-flag")
-        .arg("extra-argument")
         .output()
         .expect("failed to run the binary");
 
@@ -26,6 +19,7 @@ fn binary_ignores_arguments_and_exits_zero() {
     );
 
     let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_family_headers(&stdout, true, false);
     assert!(
         stdout.starts_with("==== Scanning Hidden TCP/UDP Network Socket(s) ====\n"),
         "stdout must open with the reference banner"
@@ -53,5 +47,71 @@ fn binary_ignores_arguments_and_exits_zero() {
             !stderr.contains("not running as root"),
             "a root run must not warn"
         );
+    }
+}
+
+fn assert_family_headers(stdout: &str, ipv4: bool, ipv6: bool) {
+    let actual: Vec<_> = stdout
+        .lines()
+        .filter(|line| line.starts_with("Scanning for "))
+        .collect();
+    let mut expected = Vec::new();
+    for tool in ["netstat", "ss"] {
+        for (family, enabled) in [("v4", ipv4), ("v6", ipv6)] {
+            if enabled {
+                for protocol in ["TCP", "UDP"] {
+                    expected.push(format!(
+                        "Scanning for {protocol}{family} connections not found in {tool}..."
+                    ));
+                }
+            }
+        }
+    }
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn explicit_family_flags_select_only_requested_phases() {
+    for (args, ipv4, ipv6) in [
+        (vec!["-4"], true, false),
+        (vec!["-6"], false, true),
+        (vec!["-4", "-6"], true, true),
+        (vec!["-6", "-4", "-6"], true, true),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_unhide-tcp"))
+            .args(&args)
+            .output()
+            .expect("failed to run the binary");
+        assert!(output.status.success(), "arguments: {args:?}");
+        assert_family_headers(&String::from_utf8_lossy(&output.stdout), ipv4, ipv6);
+    }
+}
+
+#[test]
+fn help_exits_without_scanning_or_privilege_warning() {
+    for flag in ["-h", "--help"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_unhide-tcp"))
+            .arg(flag)
+            .output()
+            .expect("failed to run help");
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("Usage: unhide-tcp [-4] [-6]"));
+        assert!(stdout.contains("default"));
+        assert!(!stdout.contains("Scanning for "));
+        assert!(output.stderr.is_empty());
+    }
+}
+
+#[test]
+fn unknown_arguments_fail_without_scanning() {
+    for arg in ["--some-unknown-flag", "extra-argument"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_unhide-tcp"))
+            .arg(arg)
+            .output()
+            .expect("failed to run the binary");
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("unknown argument"));
     }
 }

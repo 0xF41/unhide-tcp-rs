@@ -13,8 +13,8 @@ or redistributed (see `NOTICE`).
 
 ## How detection works
 
-For each port `1..=65535` and each of eight phases (`netstat`/`ss` ×
-IPv4/IPv6 × TCP/UDP, in a fixed order), the tool:
+For each port `1..=65535` and each selected phase (`netstat`/`ss` ×
+address family × TCP/UDP, in a fixed order), the tool:
 
 1. snapshots the reference tool's output into a port baseline (the same
    `netstat`/`ss` + `awk` pipelines the reference runs), then
@@ -45,13 +45,15 @@ flowchart TD
     M -- "all eight phases done" --> O["per-tool summaries (when count > 0),<br/>final verdict line, exit status always 0"]
 ```
 
+The diagram shows `-4 -6` (both families); the default skips IPv6 phases.
+
 Full algorithm details, including the preserved false positives and the
 deviation log: `docs/DETECTION_METHODS.md`.
 
 ## Features
 
 - TCP and UDP, IPv4 and IPv6, both tools (`netstat` and `ss`), all eight
-  reference phases in exact reference order.
+  reference phases in exact reference order with `-4 -6` (IPv4 by default).
 - Byte-exact stdout compatibility with the reference within the documented
   deviation regions (whitelists W1–W3; see `docs/VALIDATION_MATRIX.md`),
   including its diagnostics and verdicts; exit status 0 for normal
@@ -89,17 +91,108 @@ cargo build --release
 ## Usage
 
 ```sh
-sudo ./target/release/unhide-tcp
+./target/release/unhide-tcp -h       # usage; no scan
+sudo ./target/release/unhide-tcp    # IPv4 only (default)
+sudo ./target/release/unhide-tcp -4 # IPv4 only
+sudo ./target/release/unhide-tcp -6 # IPv6 only
+sudo ./target/release/unhide-tcp -4 -6 # both families; all eight phases
 ```
 
-Command-line arguments are ignored (approved decision D5: the reference has
-no CLI). Run as root for full coverage; for unprivileged runs, probing of
+`-h` and `--help` print usage and exit without scanning. Family flags are
+additive and may appear in either order: `-6 -4` also scans both families.
+Neither flag means `-4`, not both. Unknown arguments exit with status 2
+without scanning. IPv4-only and IPv6-only runs each execute four phases;
+`-4 -6` executes the original eight-phase sequence. This CLI extension
+supersedes the earlier ignored-arguments behaviour (D5).
+
+Run as root for full coverage of the selected families; for unprivileged runs, probing of
 ports below 1024 may fail (`bind()` returns `EACCES` where the kernel
 enforces privileged-port binds), and a stderr warning notes the possibly
 reduced coverage.
 
 Exit status is 0 for normal scan completion, whether or not findings were
 reported (parity with the reference, deviation B4).
+
+## Example output
+
+These are illustrative examples, not captured infection evidence. They
+assume a root run with `-4 -6` on Linux with working `netstat`, `ss`, and `awk`, no
+tool errors, and a stable socket population during the scan.
+
+### Expected clean-system output — no discrepancies found
+
+Ordinary listening services can be present: if the tools list their
+ports correctly, they produce no hidden-port warnings.
+
+```text
+==== Scanning Hidden TCP/UDP Network Socket(s) ====
+
+Scanning for TCPv4 connections not found in netstat...
+
+Scanning for UDPv4 connections not found in netstat...
+
+Scanning for TCPv6 connections not found in netstat...
+
+Scanning for UDPv6 connections not found in netstat...
+
+Scanning for TCPv4 connections not found in ss...
+
+Scanning for UDPv4 connections not found in ss...
+
+Scanning for TCPv6 connections not found in ss...
+
+Scanning for UDPv6 connections not found in ss...
+
+Possible rootkits are currently not hiding any tcp/udp network ports.
+
+==== Hidden TCP/UDP Network Socket(s) Scan Finished ====
+```
+
+A scan with no findings does **not** prove the system is free of rootkits.
+
+### Possible infected-system output — hidden TCP port 6767
+
+This example assumes a single **IPv4-only TCP listener on port 6767**
+that remains in use but is absent from both tools' baselines, with no
+other discrepancies. The same port is reported once per tool; that does
+not mean two different sockets were found. The wording `1 ports` below
+is intentionally preserved from the reference.
+
+```text
+==== Scanning Hidden TCP/UDP Network Socket(s) ====
+
+Scanning for TCPv4 connections not found in netstat...
+[*] WARNING: Found hidden source TCPv4 port that did not appear in netstat command: 6767
+
+Scanning for UDPv4 connections not found in netstat...
+
+Scanning for TCPv6 connections not found in netstat...
+
+Scanning for UDPv6 connections not found in netstat...
+
+[*] WARNING: 1 ports are found hidden in netstat output
+
+Scanning for TCPv4 connections not found in ss...
+[*] WARNING: Found hidden source TCPv4 port that did not appear in ss command: 6767
+
+Scanning for UDPv4 connections not found in ss...
+
+Scanning for TCPv6 connections not found in ss...
+
+Scanning for UDPv6 connections not found in ss...
+
+[*] WARNING: 1 ports are found hidden in ss output
+
+[*] WARNING: There may be a rootkit currently hiding the above tcp/udp network ports.
+
+==== Hidden TCP/UDP Network Socket(s) Scan Finished ====
+```
+
+These warnings indicate a discrepancy requiring investigation, **not a
+confirmed infection**. Missing tools, socket churn, and the documented
+dual-stack false positive can also cause findings. Both examples exit
+with status **0** on normal completion; findings do not change the exit
+status.
 
 ## Permissions
 
@@ -118,13 +211,27 @@ reference has no such warning.
   `net.ipv6.bindv6only=0`, an IPv6 listener with `IPV6_V6ONLY=0` also
   occupies the IPv4 port space but is not listed by `netstat -tan4`/`ss -tan4`
   — it is reported as a hidden TCPv4 port.
+- **IPv6 baseline-parsing false positives** (inherited from the reference):
+  the `netstat`/`ss` pipelines split output on spaces and colons, then
+  assume a fixed field contains the local port. Compressed IPv6 addresses,
+  interface-scoped addresses such as `[fd00::1]%tailscale0:8443`, and
+  `ss` wildcard entries such as `*:3389` can put the port in a different
+  field. A listener clearly visible in `sudo ss -lntup` can therefore be
+  omitted from the extracted baseline and incorrectly reported as hidden.
+  This has been observed with ordinary `xrdp` and `tailscaled` listeners;
+  it is not, by itself, evidence of infection. The parser is preserved for
+  reference compatibility and has not been corrected. Check the full
+  socket listing and the baseline pipelines before interpreting a finding.
 - **Snapshot race**: baselines are taken once per phase, before the
   65535-port scan; sockets opened/closed during the scan can cause transient
   false positives. The confirmatory rebind and the priority bump mitigate
   but do not eliminate this (same as the reference).
 - **Reference defect B1 preserved**: the netstat-IPv6 UDP phase runs the TCP
   probe under the UDP label (as the C original does), so hidden UDPv6 ports
-  are not detected in that phase; the ss-IPv6 phase is correct.
+  are not detected in that phase. TCP false positives from the IPv6 parser
+  can also be repeated as UDPv6 warnings; these are not independent UDP
+  findings. The ss-IPv6 UDP phase uses the correct UDP probe, but remains
+  subject to the baseline-parsing limitation above.
 - **Missing tools produce false alarms**: absent `netstat`/`ss` yields an
   empty baseline and every in-use port is reported (reference behaviour).
 - The UDPv6 phase difference noted in deviation D1 means this build can
@@ -165,8 +272,9 @@ Everything else is preserved for compatibility: the eight-phase scan
 order, the bind-probe differential, the `netstat`/`ss` + awk pipelines,
 and the reference's stdout message formats (decision D3) — including its
 quirks (unpluralised summaries, `detectsocket.c:` diagnostic prefixes).
-The exit status remains 0 for normal completion (B4), command-line
-arguments remain ignored (D5), and the reference's known defects and
+The exit status remains 0 for normal scan completion (B4). Help and
+family-selection options now supersede the ignored-arguments behaviour
+(D5); use `-4 -6` for the original scan scope. The reference's known defects and
 false positives remain (see **Limitations**, including the preserved
 UDPv6-netstat labelling defect B1). Output differences occur only in the
 documented deviation regions (D1/D2; harness whitelists W1–W3 — see

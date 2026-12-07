@@ -73,12 +73,21 @@ type ProbeFn = fn(Proto, Family, &mut ScanState, &mut dyn FnMut(&str));
 /// stdout and stderr writes ignore errors, as the reference's `printf` does:
 /// a failed write must not change the scan or its exit status.
 pub fn run() -> bool {
+    run_for_families(true, true)
+}
+
+/// Scan only the selected address families, preserving reference phase order.
+/// Unselected families are neither snapshotted nor probed. Both protocols
+/// are scanned for each selected family. With neither selected, no probes run.
+pub fn run_for_families(ipv4: bool, ipv6: bool) -> bool {
     use std::io::Write;
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
     let stderr = std::io::stderr();
     let mut err = stderr.lock();
-    let detected = run_with(
+    let detected = run_with_families(
+        ipv4,
+        ipv6,
         &mut |text: &str| {
             let _ = out.write_all(text.as_bytes());
         },
@@ -92,7 +101,17 @@ pub fn run() -> bool {
 
 /// The orchestration core, with injectable emitters so tests can capture
 /// the exact stdout/stderr sequences without touching the real streams.
+#[cfg(test)]
 fn run_with(emit: &mut dyn FnMut(&str), emit_err: &mut dyn FnMut(&str)) -> bool {
+    run_with_families(true, true, emit, emit_err)
+}
+
+fn run_with_families(
+    ipv4: bool,
+    ipv6: bool,
+    emit: &mut dyn FnMut(&str),
+    emit_err: &mut dyn FnMut(&str),
+) -> bool {
     // Reference: priority bump first ("reduce risk of race condition").
     compat::reduce_scan_priority_best_effort();
 
@@ -107,48 +126,50 @@ fn run_with(emit: &mut dyn FnMut(&str), emit_err: &mut dyn FnMut(&str)) -> bool 
     let mut state = ScanState::new(Tool::Netstat);
 
     // ---- netstat, IPv4 ----
-    switch_cmd(&mut state, Tool::Netstat, Family::V4, emit);
-    run_phase(
-        &mut state,
-        probe::probe_tcp,
-        Proto::Tcp,
-        Family::V4,
-        Tool::Netstat,
-        emit,
-    );
-    run_phase(
-        &mut state,
-        probe::probe_udp,
-        Proto::Udp,
-        Family::V4,
-        Tool::Netstat,
-        emit,
-    );
-
+    if ipv4 {
+        switch_cmd(&mut state, Tool::Netstat, Family::V4, emit);
+        run_phase(
+            &mut state,
+            probe::probe_tcp,
+            Proto::Tcp,
+            Family::V4,
+            Tool::Netstat,
+            emit,
+        );
+        run_phase(
+            &mut state,
+            probe::probe_udp,
+            Proto::Udp,
+            Family::V4,
+            Tool::Netstat,
+            emit,
+        );
+    }
     // ---- netstat, IPv6 ----
-    switch_cmd(&mut state, Tool::Netstat, Family::V6, emit);
-    run_phase(
-        &mut state,
-        probe::probe_tcp,
-        Proto::Tcp,
-        Family::V6,
-        Tool::Netstat,
-        emit,
-    );
-    // Reference defect B1, reproduced deliberately: the netstat-IPv6 UDP
-    // phase runs the TCP probe — SOCK_STREAM sockets compared against the
-    // TCPv6 list — under the UDP label, so hidden UDPv6 ports are
-    // effectively undetectable in this phase. The ss-IPv6 phase below is
-    // correct.
-    run_phase(
-        &mut state,
-        probe::probe_tcp,
-        Proto::Udp,
-        Family::V6,
-        Tool::Netstat,
-        emit,
-    );
-
+    if ipv6 {
+        switch_cmd(&mut state, Tool::Netstat, Family::V6, emit);
+        run_phase(
+            &mut state,
+            probe::probe_tcp,
+            Proto::Tcp,
+            Family::V6,
+            Tool::Netstat,
+            emit,
+        );
+        // Reference defect B1, reproduced deliberately: the netstat-IPv6 UDP
+        // phase runs the TCP probe — SOCK_STREAM sockets compared against the
+        // TCPv6 list — under the UDP label, so hidden UDPv6 ports are
+        // effectively undetectable in this phase. The ss-IPv6 phase below is
+        // correct.
+        run_phase(
+            &mut state,
+            probe::probe_tcp,
+            Proto::Udp,
+            Family::V6,
+            Tool::Netstat,
+            emit,
+        );
+    }
     if state.findings(Tool::Netstat) > 0 {
         emit(&output::tool_summary(
             Tool::Netstat,
@@ -157,43 +178,45 @@ fn run_with(emit: &mut dyn FnMut(&str), emit_err: &mut dyn FnMut(&str)) -> bool 
     }
 
     // ---- ss, IPv4 ----
-    switch_cmd(&mut state, Tool::Ss, Family::V4, emit);
-    run_phase(
-        &mut state,
-        probe::probe_tcp,
-        Proto::Tcp,
-        Family::V4,
-        Tool::Ss,
-        emit,
-    );
-    run_phase(
-        &mut state,
-        probe::probe_udp,
-        Proto::Udp,
-        Family::V4,
-        Tool::Ss,
-        emit,
-    );
-
+    if ipv4 {
+        switch_cmd(&mut state, Tool::Ss, Family::V4, emit);
+        run_phase(
+            &mut state,
+            probe::probe_tcp,
+            Proto::Tcp,
+            Family::V4,
+            Tool::Ss,
+            emit,
+        );
+        run_phase(
+            &mut state,
+            probe::probe_udp,
+            Proto::Udp,
+            Family::V4,
+            Tool::Ss,
+            emit,
+        );
+    }
     // ---- ss, IPv6 ----
-    switch_cmd(&mut state, Tool::Ss, Family::V6, emit);
-    run_phase(
-        &mut state,
-        probe::probe_tcp,
-        Proto::Tcp,
-        Family::V6,
-        Tool::Ss,
-        emit,
-    );
-    run_phase(
-        &mut state,
-        probe::probe_udp,
-        Proto::Udp,
-        Family::V6,
-        Tool::Ss,
-        emit,
-    );
-
+    if ipv6 {
+        switch_cmd(&mut state, Tool::Ss, Family::V6, emit);
+        run_phase(
+            &mut state,
+            probe::probe_tcp,
+            Proto::Tcp,
+            Family::V6,
+            Tool::Ss,
+            emit,
+        );
+        run_phase(
+            &mut state,
+            probe::probe_udp,
+            Proto::Udp,
+            Family::V6,
+            Tool::Ss,
+            emit,
+        );
+    }
     if state.findings(Tool::Ss) > 0 {
         emit(&output::tool_summary(Tool::Ss, state.findings(Tool::Ss)));
     }

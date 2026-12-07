@@ -231,7 +231,7 @@ run_pair() {
     ref_code=0
     PATH="$WORK/bin:$PATH" "$WORK/ref-tool" >"$WORK/ref.out" 2>"$WORK/ref.err" || ref_code=$?
     rust_code=0
-    PATH="$WORK/bin:$PATH" "$BIN" >"$WORK/rust.out" 2>"$WORK/rust.err" || rust_code=$?
+    PATH="$WORK/bin:$PATH" "$BIN" -4 -6 >"$WORK/rust.out" 2>"$WORK/rust.err" || rust_code=$?
 
     # B4: both binaries exit 0 for normal completion.
     if [ "$ref_code" -ne 0 ] || [ "$rust_code" -ne 0 ]; then
