@@ -44,7 +44,9 @@
 #                   findings — the reference's uninitialised sockaddr_in
 #                   (defect B2) makes that confirmation unreachable, while
 #                   the fixed Rust build reports hidden UDPv6 sockets (D1).
-#                   D1 behaviour itself is covered by unit tests.
+#                   D1 behaviour itself is covered by unit tests. The ss
+#                   summary counter derives from this region and is
+#                   corrected by exactly the W2-removed finding count.
 #   W3 (non-root, both sides): privileged-port (<1024) bind diagnostics.
 #
 # Mismatches are retried up to 3 times (the snapshot race documented in
@@ -186,9 +188,25 @@ cat >"$WORK/normalize.awk" <<'AWKEOF'
 # W2 (deviation D1 / reference defect B2), both sides: hidden-UDPv6 ss
 # findings. The udp-v6-hidden fixture (port 20041) exercises this region
 # end to end: the raw artifacts show the Rust-only D1 finding; the
-# normalized diff excludes it. D1 is also verified by unit tests.
+# normalized diff excludes it. D1 behaviour is also verified by unit
+# tests. Removed lines are counted because the ss summary counter is a
+# derived value of this region (see below).
 /Found hidden source UDPv6 port that did not appear in ss command/ {
+    w2_removed++
     next
+}
+# W2 accounting (NOT a new whitelist region): "N ports are found hidden in
+# ss output" derives from the findings above, so correct it by exactly the
+# number of W2-removed findings on THIS side. Counter sensitivity is
+# preserved: any divergence outside the approved D1 region still fails.
+/ports are found hidden in ss output/ {
+    if (w2_removed > 0) {
+        n = $0
+        sub(/^.*WARNING: /, "", n)
+        sub(/ ports are found hidden in ss output.*$/, "", n)
+        printf "[*] WARNING: %d ports are found hidden in ss output\n", n - w2_removed
+        next
+    }
 }
 # W3 (non-root only, both sides): privileged-port bind diagnostics.
 nonroot == 1 && /bind to socket while checking port/ {
