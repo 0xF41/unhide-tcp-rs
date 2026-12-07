@@ -26,8 +26,15 @@
 # (scripts/regression-fixtures.py). Fake `netstat`/`ss` wrappers on PATH hide
 # most fixture ports from the baseline, so BOTH implementations must detect
 # and report them identically — exercising the hidden-port path end to end.
-# Port 20031 stays visible (UDPv6 normal path; deviation D1's output region
-# is left untouched by the fixtures).
+# Port 20031 stays visible (UDPv6 normal path). Port 20041 is a deliberately
+# HIDDEN UDPv6 socket: the reference cannot confirm it (defect B2's
+# uninitialised-address rebind fails EINVAL) while the fixed Rust build can
+# (deviation D1); W2 whitelists exactly that output region so the diff stays
+# comparable, and the raw artifacts preserve the D1 evidence.
+#
+# Evidence: set REGRESSION_EVIDENCE_DIR to preserve, per attempt, the raw
+# stdout/stderr, the normalized copies, the diff, and both exit codes (the
+# default failure path alone archives regression-failures/).
 #
 # Whitelists applied before diffing (each traces to an approved deviation):
 #   W1 (ref side):  "can't create socket while checking port ..." storms —
@@ -123,16 +130,18 @@ fi
 cat "$WORK/fixtures.out"
 
 # Sanity (informational): fixtures should be visible in real tool output.
-for p in 20001 20011 20021 20022 20031; do
-    if ! { "$REAL_NETSTAT" -tan 2>/dev/null; "$REAL_SS" -tan 2>/dev/null; } | grep -q ":$p"; then
+# Both TCP and UDP views are queried (the UDP fixtures never appear in -tan).
+for p in 20001 20011 20021 20022 20031 20041; do
+    if ! { "$REAL_NETSTAT" -tan 2>/dev/null; "$REAL_NETSTAT" -uan 2>/dev/null; "$REAL_SS" -tan 2>/dev/null; "$REAL_SS" -uan 2>/dev/null; } | grep -q ":$p"; then
         echo "warning: fixture port $p not visible in netstat/ss output" >&2
     fi
 done
 
 # ----------------------------------------------------------- fake tools ----
 # Hide the fixture ports from the baseline so both implementations must
-# report them; 20031 stays visible (UDPv6 normal path).
-HIDDEN='(20001|20002|20011|20012|20021|20022)'
+# report them; 20031 stays visible (UDPv6 normal path); 20041 is the hidden
+# UDPv6 fixture exercising the D1/B2 region under W2.
+HIDDEN='(20001|20002|20011|20012|20021|20022|20041)'
 mkdir -p "$WORK/bin"
 cat >"$WORK/bin/netstat" <<EOF
 #!/bin/sh
@@ -169,7 +178,9 @@ cat >"$WORK/normalize.awk" <<'AWKEOF'
     if (side == "ref") next
 }
 # W2 (deviation D1 / reference defect B2), both sides: hidden-UDPv6 ss
-# findings. D1 behaviour is verified by unit tests, not by this diff.
+# findings. The udp-v6-hidden fixture (port 20041) exercises this region
+# end to end: the raw artifacts show the Rust-only D1 finding; the
+# normalized diff excludes it. D1 is also verified by unit tests.
 /Found hidden source UDPv6 port that did not appear in ss command/ {
     next
 }
@@ -219,11 +230,27 @@ run_pair() {
     awk -v side=ref -v nonroot="$NONROOT" -f "$WORK/normalize.awk" "$WORK/ref.out" >"$WORK/ref.norm"
     awk -v side=rust -v nonroot="$NONROOT" -f "$WORK/normalize.awk" "$WORK/rust.out" >"$WORK/rust.norm"
 
-    if diff -u "$WORK/ref.norm" "$WORK/rust.norm" >"$WORK/diff.txt"; then
+    diff_code=0
+    diff -u "$WORK/ref.norm" "$WORK/rust.norm" >"$WORK/diff.txt" || diff_code=$?
+
+    # Optional evidence preservation (M4): keep raw stdout/stderr, normalized
+    # copies, the diff, and both exit codes for every attempt.
+    if [ -n "${REGRESSION_EVIDENCE_DIR:-}" ] && mkdir -p "$REGRESSION_EVIDENCE_DIR" 2>/dev/null; then
+        for f in ref.out rust.out ref.err rust.err ref.norm rust.norm diff.txt; do
+            if [ -f "$WORK/$f" ]; then
+                cp "$WORK/$f" "$REGRESSION_EVIDENCE_DIR/attempt-$n-$f" 2>/dev/null || true
+            fi
+        done
+        printf 'attempt=%s ref_exit=%s rust_exit=%s nonroot=%s\n' \
+            "$n" "$ref_code" "$rust_code" "$NONROOT" \
+            >"$REGRESSION_EVIDENCE_DIR/attempt-$n-exitcodes.txt" 2>/dev/null || true
+    fi
+
+    if [ "$diff_code" -eq 0 ]; then
         ref_findings=$(grep -c "Found hidden source" "$WORK/ref.out" || true)
         rust_findings=$(grep -c "Found hidden source" "$WORK/rust.out" || true)
         echo "PARITY OK (attempt $n): stdout identical after whitelists"
-        echo "  findings: reference=$ref_findings rust=$rust_findings (quiet-environment expectation: 16 each; extra findings indicate environment sockets the tools disagree on)"
+        echo "  findings: reference=$ref_findings rust=$rust_findings (quiet-environment expectation: reference=16, rust raw=17 — the extra Rust finding is the D1 UDPv6-ss region whitelisted by W2; other deltas indicate environment sockets the tools disagree on)"
         return 0
     fi
     echo "stdout mismatch (attempt $n); first diff lines:" >&2

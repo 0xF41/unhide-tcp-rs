@@ -6,8 +6,9 @@ range) for the duration of the regression run, then sleeps until killed.
 
 The harness's fake-tool filter hides most fixture ports from both
 implementations' baselines, exercising the end-to-end detection path;
-port 20031 is deliberately left visible so the UDPv6 normal path (and
-deviation D1's output region) stays untouched.
+port 20031 is deliberately left visible (UDPv6 normal path), and port
+20041 is a deliberately hidden UDPv6 socket exercising the D1/B2 region
+under whitelist W2.
 
 Exits non-zero if any bind fails, so the harness can detect a
 pre-occupied fixture port.
@@ -28,6 +29,11 @@ FIXTURES = [
     # so the documented false positive fires deterministically on Linux.
     ("tcp-v6-dual", socket.AF_INET6, socket.SOCK_STREAM, 0, 20022),
     ("udp-v6-only", socket.AF_INET6, socket.SOCK_DGRAM, 1, 20031),
+    # Deliberately HIDDEN from the fake-tool baselines: the reference cannot
+    # confirm it (defect B2's uninitialised-address rebind fails EINVAL) while
+    # the fixed Rust build reports it (deviation D1). Exercises the W2
+    # whitelist region end to end; the raw artifacts preserve the evidence.
+    ("udp-v6-hidden", socket.AF_INET6, socket.SOCK_DGRAM, 1, 20041),
 ]
 
 
