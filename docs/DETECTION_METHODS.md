@@ -315,4 +315,5 @@ both binaries), and the W1 exhaustion regime (reference degrades, Rust
 completes; mismatch deliberately not whitelisted). gcc ≥ 14 hard-errors on
 the reference's B5 void-with-return quirk; addressed via an operator-supplied
 compiler flag (`UNHIDE_TCP_REF_CFLAGS`) without modifying the reference.
-Explicit matrix: `docs/VALIDATION_MATRIX.md`.
+Explicit matrix: `docs/VALIDATION_MATRIX.md`. **M5 status: CLOSED**
+(2026-12-07, approved within the documented scope).

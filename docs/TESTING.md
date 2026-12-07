@@ -168,7 +168,9 @@ arm64 image published). gcc ≥ 14 hard-errors on the reference's B5
 void-with-return quirk; handled via an operator-supplied compiler flag
 without modifying the reference. **Explicit supported-platform matrix and
 scoped conclusion: `docs/VALIDATION_MATRIX.md`;** no "complete parity"
-claim is made.
+claim is made. **M5 status: CLOSED** (2026-12-07 — approved within the
+documented validation scope; qualified per-platform assertion coverage in
+the matrix §3).
 
 ## 5. Known flakiness sources
 
