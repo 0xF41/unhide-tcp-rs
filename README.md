@@ -5,12 +5,6 @@ from the `netstat` and `ss` tools — the classic signature of a socket-hiding
 rootkit (e.g. LKM rootkits that hook the tools' data sources but not the
 kernel socket layer).
 
-This is a clean-room Rust reimplementation of the detection behaviour of the
-C reference [`[redacted-private-reference]`]([redacted-private-reference-url]),
-built from a documented behavioural analysis (`docs/REFERENCE_ANALYSIS.md`).
-It shares no code with the reference; short output strings are reproduced
-byte-for-byte for compatibility (approved decision D3).
-
 ## How detection works
 
 For each port `1..=65535` and each of eight phases (`netstat`/`ss` ×
@@ -22,6 +16,28 @@ IPv4/IPv6 × TCP/UDP, in a fixed order), the tool:
 3. reports a port as **hidden** when the bind fails with `EADDRINUSE` (the
    port is in use), a confirmatory second bind also fails with `EADDRINUSE`,
    and the port is absent from the baseline.
+
+```mermaid
+flowchart TD
+    S["Snapshot the baseline for the current phase — the ports the tool<br/>reports, via the reference's netstat/ss + awk pipelines.<br/>Eight phases, fixed order: (netstat or ss) × (IPv4 or IPv6) × (TCP or UDP)"]
+    S --> P["For every port 1–65535: create a probe socket<br/>and bind() it to the wildcard address"]
+    P --> B{"bind() result?"}
+    B -- "succeeds — port free" --> F["TCP probes: listen(fd, 1), then close<br/>(transient LISTEN state — R13 fidelity)"]
+    B -- "EADDRINUSE — port in use" --> L{"port listed in baseline?"}
+    B -- "other errno (e.g. EACCES binding<br/>ports below 1024 when unprivileged)" --> E["UDP: print errno diagnostic<br/>TCP: skip silently"]
+    L -- yes --> V["normal, visible socket"]
+    L -- no --> R{"confirmatory rebind on<br/>the same descriptor?"}
+    R -- "EADDRINUSE again" --> H["REPORT hidden port: in use per the kernel,<br/>absent from the tool's output — rootkit signature"]
+    R -- "succeeds / other errno" --> N["no report (port released between binds,<br/>or transient error)"]
+    F --> M{"more work?"}
+    V --> M
+    E --> M
+    H --> M
+    N --> M
+    M -- "next port" --> P
+    M -- "phase done, more phases" --> S
+    M -- "all eight phases done" --> O["per-tool summaries (when count > 0),<br/>final verdict line, exit status always 0"]
+```
 
 Full algorithm details, including the preserved false positives and the
 deviation log: `docs/DETECTION_METHODS.md`.
