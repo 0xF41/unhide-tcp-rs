@@ -84,7 +84,14 @@ is never bundled — upstream is unlicensed, risk R1). Method:
   because the ss summary counter derives from that region — corrects it by
   exactly the W2-removed finding count on each side; counter sensitivity
   outside the approved D1 region is preserved. D1 is also verified by unit
-  tests.
+  tests. **Accounting scope (post-M4-review clarification):** the correction
+  can only cancel the D1 region's own contribution — it subtracts the exact
+  number of UDPv6-ss finding lines W2 actually removed from that side's
+  output (each removed line was counted in the raw ss counter when printed),
+  the **ref side is never adjusted** (B2 makes such lines structurally
+  impossible for the reference), the netstat summary is never touched, and
+  any unrelated counter difference — including one merely offset by a W2
+  removal — still fails the diff.
 - The release binary is resolved via `CARGO_TARGET_DIR` when set (the
   validation image sets it), else the in-repo `target/`.
 - Up to 3 attempts (snapshot-race tolerance, analysis R6); failure artifacts
@@ -142,7 +149,7 @@ or new CLI options were added. Behavioural parity remains **not claimed**
 | Non-root Linux, **standard** `ip_unprivileged_port_start=1024` | **Passing** (disposable container, uid 65534): `privileged_*`×3 and `fd_cleanup`×2 all **asserted**, with the EACCES-skip path genuinely exercised — D2 cleanup verified on the reference's leak path |
 | `c_atoi` vs host libc `atoi` | **Verified identical** on 39 edge cases incl. saturation/truncation |
 | Regression harness vs C reference | **Executed (M4, 2026-12-07)** — root strict mode and non-root mode (standard `ip_unprivileged_port_start=1024`, uid 65534), both **PARITY OK on attempt 1**: stdout byte-identical after whitelists, exit codes 0/0, findings reference=16 / rust raw=17 (the +1 is the D1 UDPv6-ss region, proven in raw artifacts). The W3-whitelisted EACCES region was verified byte-identical pre-whitelist (3,069 lines/side). Artifacts: `regression-evidence/m4-2026-12-07/` |
-| R13 scanner-level behavioural evidence | **Verified at runtime (M4):** an LD_PRELOAD listen-counter shim recorded exactly **327,675 `listen()` calls, all backlog=1, for BOTH the reference and the Rust binary** (= 5 TCP-probe passes × 65,535 free ports, quiet environment). `strace` is unusable under Rosetta (translated syscalls appear as opaque `syscall_0xNNN`; filters captured 0) — the structural source-pin test remains a code-level guard, distinct from this runtime evidence |
+| R13 scanner-level behavioural evidence | **Verified at runtime (M4):** an LD_PRELOAD listen-counter shim recorded exactly **327,675 `listen()` calls, all backlog=1, for BOTH the reference and the Rust binary** (= 5 TCP-probe passes × 65,535 free ports, quiet environment). `strace` is unusable under Rosetta (translated syscalls appear as opaque `syscall_0xNNN`; filters captured 0) — the structural source-pin test remains a code-level guard, distinct from this runtime evidence. **Clarification (post-M4 review):** the shim runs were **fixture-free** (the harness had exited and its cleanup trap killed the fixtures; the container's listener tables were confirmed empty). Reconciliation: 327,675 = 5 TCP-probe passes × 65,535 **successful binds** — exactly one `listen()` per successful bind, zero per failed bind; the exact count also proves no dead-branch double-`listen` fired. Identical counts on both sides ⇒ a stable environment across the two runs; the shim counted the main process only (popen children never call `listen()`) |
 | Behavioural parity claim | **Made within the M4-verified scope only:** single emulated environment (Ubuntu 24.04 amd64/Rosetta, kernel 6.8.0-117), fixture-driven, documented whitelists W1–W3, root + non-root. **Not** claimed beyond that scope — cross-distro/native matrix (M5) pending |
 
 The M4 runs satisfy the clean-run condition **for the declared scope** (see

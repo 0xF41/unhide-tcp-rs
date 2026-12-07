@@ -289,10 +289,14 @@ verified in-container) in root strict mode and non-root mode (standard
 D4 stderr discipline verified, and the W3-whitelisted EACCES diagnostic
 region confirmed byte-identical pre-whitelist (3,069 lines per side). The
 only raw delta is the approved D1 region (rust +1 UDPv6-ss finding, port
-20041), whitelisted by W2 with derived-counter accounting; B1's
+20041), whitelisted by W2 with derived-counter accounting (the correction cancels
+only the actual W2-removed UDPv6-ss finding lines — the ref side is never
+adjusted and unrelated counter differences still fail); B1's
 UDPv6-netstat findings are compared unwhitelisted and byte-identical. R13
 is verified at runtime: both binaries recorded 327,675 `listen()` calls
-(backlog 1) via an LD_PRELOAD counter (strace unusable under Rosetta).
+(backlog 1) via an LD_PRELOAD counter in a **fixture-free** quiet
+environment — exactly 5 TCP-probe passes × 65,535 successful binds, i.e.
+one `listen()` per successful bind (strace unusable under Rosetta).
 **Behavioural parity is therefore claimed within the M4-verified scope
 only** (single emulated environment, fixture-driven); the cross-distro /
 native-hardware matrix (M5) remains pending, and no "complete parity"
