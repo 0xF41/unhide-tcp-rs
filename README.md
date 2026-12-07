@@ -6,9 +6,10 @@ rootkit (e.g. LKM rootkits that hook the tools' data sources but not the
 kernel socket layer).
 
 The tool's behaviour and stdout are defined by compatibility with its C
-reference — the `unhide-tcp` hidden-port detector of the UnHide forensic
-toolkit (GPL-3.0-or-later); "the reference" below means that C
-implementation. It is never bundled or redistributed (see `NOTICE`).
+reference — the `unhide-tcp` hidden-port detector of the [UnHide
+forensic toolkit](https://www.unhide-forensics.info) (GPL-3.0-or-later);
+"the reference" below means that C implementation. It is never bundled
+or redistributed (see `NOTICE`).
 
 ## How detection works
 
